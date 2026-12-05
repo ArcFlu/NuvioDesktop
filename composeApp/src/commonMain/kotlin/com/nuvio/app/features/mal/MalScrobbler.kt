@@ -1,5 +1,6 @@
 package com.nuvio.app.features.mal
 
+import co.touchlab.kermit.Logger
 import com.nuvio.app.features.tracking.TrackingHistoryItem
 import com.nuvio.app.features.tracking.TrackingHistoryWriter
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -50,6 +51,7 @@ internal fun planMalUpdate(
 
 object MalScrobbler : TrackingScrobbler, TrackingHistoryWriter {
     override val providerId: TrackingProviderId = TrackingProviderId.MAL
+    private val log = Logger.withTag("MalScrobbler")
 
     init {
         TrackingProviderRegistry.registerScrobbler(this)
@@ -95,6 +97,11 @@ object MalScrobbler : TrackingScrobbler, TrackingHistoryWriter {
             action = action,
             progressPercent = progress,
         )
+        log.i {
+            "mal=$malId action=${action.wireValue} episode=${media.episode?.number} " +
+                "season=${media.episode?.season} progress=$progress current=${info.myListStatus?.status}/" +
+                "${info.myListStatus?.numEpisodesWatched} total=${info.numEpisodes} -> ${update ?: "no change"}"
+        }
         if (update != null) MalApi.updateStatus(headers, malId, update)
         return true
     }
