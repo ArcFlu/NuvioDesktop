@@ -223,6 +223,7 @@ internal fun TrackingProviderCards(
             modifier = Modifier.fillMaxWidth(),
         )
         MdbListProviderCard(Modifier.fillMaxWidth())
+        MalProviderCard(Modifier.fillMaxWidth())
     }
 
     if (showSyncInfo) {
