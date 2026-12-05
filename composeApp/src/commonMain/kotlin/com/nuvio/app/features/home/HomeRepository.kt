@@ -45,6 +45,7 @@ import kotlin.math.absoluteValue
 import kotlin.random.Random
 
 object HomeRepository {
+    private val ptwLog = co.touchlab.kermit.Logger.withTag("PlanToWatchYears")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -354,7 +355,11 @@ object HomeRepository {
     /** Start dates of the MAL Plan To Watch list, or null until they are fetched (a publish follows). */
     private fun planToWatchDatesOrFetch(): MalPlanToWatchDates? {
         if (currentDefinitions.none { it.key == MAL_PLAN_TO_WATCH_CATALOG_KEY }) return null
-        val username = MalAuthRepository.uiState.value.username?.takeIf { it.isNotBlank() } ?: return null
+        val username = MalAuthRepository.uiState.value.username?.takeIf { it.isNotBlank() }
+        if (username == null) {
+            ptwLog.i { "year rows: no MAL username in the MAL sign-in, skipped" }
+            return null
+        }
         if (planToWatchDatesUser == username) return planToWatchDates
         if (planToWatchDatesJob?.isActive == true) return null
         planToWatchDatesJob = scope.launch {
@@ -363,6 +368,7 @@ object HomeRepository {
                 .getOrNull()
             planToWatchDatesUser = username
             planToWatchDates = dates
+            ptwLog.i { "year rows: load.json for $username -> ${if (dates == null) "failed" else "ok"}" }
             if (dates != null) publishCurrentState(_uiState.value.isLoading, currentRequestKey, keepHeroItems = true)
         }
         return null
