@@ -1,5 +1,8 @@
 package com.nuvio.app.core.tracking
 
+import com.nuvio.app.features.mal.MalAuthRepository
+import com.nuvio.app.features.mal.MalLibraryProvider
+import com.nuvio.app.features.mal.MalScrobbler
 import com.nuvio.app.features.simkl.SimklAuthRepository
 import com.nuvio.app.features.simkl.SimklMutationRepository
 import com.nuvio.app.features.simkl.SimklLibraryRepository
@@ -19,6 +22,9 @@ import com.nuvio.app.features.watching.sync.TraktWatchedSyncAdapter
 
 fun ensureTrackingProvidersRegistered() {
     MdbListTracker.register()
+    MalAuthRepository.descriptor
+    MalScrobbler.ensureRegistered()
+    MalLibraryProvider.ensureLoaded()
     TraktAuthRepository.descriptor
     TraktScrobbleRepository.ensureRegistered()
     SimklAuthRepository.descriptor
