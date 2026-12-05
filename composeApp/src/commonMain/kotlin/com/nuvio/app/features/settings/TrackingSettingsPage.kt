@@ -95,6 +95,7 @@ import nuvio.composeapp.generated.resources.settings_trakt_comments
 import nuvio.composeapp.generated.resources.settings_trakt_comments_description
 import nuvio.composeapp.generated.resources.tracking_source_simkl
 import nuvio.composeapp.generated.resources.tracking_source_mal
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_mal_description
 import nuvio.composeapp.generated.resources.settings_tracking_mal_library_description
 import nuvio.composeapp.generated.resources.tracking_watch_progress_dialog_subtitle
 import nuvio.composeapp.generated.resources.trakt_all_history
@@ -318,7 +319,7 @@ private fun TrackingDataSources(
                 onClick = { activePickerName = TrackingDataPicker.MORE_LIKE_THIS.name },
             )
         }
-        if (simklConnected || mdblistConnected) {
+        if (simklConnected || mdblistConnected || malConnected) {
             val effectiveRatingSource = settingsUiState.ratingSource?.takeIf { it in connectedProviders }
             val ratingsFallback = settingsUiState.ratingSource?.takeIf { effectiveRatingSource == null }?.let { source ->
                 stringResource(
@@ -382,7 +383,7 @@ private fun TrackingDataSources(
             title = stringResource(Res.string.settings_tracking_ratings),
             subtitle = stringResource(Res.string.settings_tracking_ratings_picker_subtitle),
             selectedValue = settingsUiState.ratingSource?.takeIf { it in connectedProviders },
-            options = ratingSourceOptions(simklConnected, mdblistConnected),
+            options = ratingSourceOptions(simklConnected, mdblistConnected, malConnected),
             onSelected = TrackingRatings::setSource,
             onDismiss = { activePickerName = null },
         )
@@ -653,6 +654,7 @@ private fun recommendationsSourceOptions(
 private fun ratingSourceOptions(
     simklConnected: Boolean,
     mdblistConnected: Boolean,
+    malConnected: Boolean,
 ): List<TrackingPickerOption<TrackingProviderId?>> = listOf(
     TrackingPickerOption(
         value = null,
@@ -672,6 +674,13 @@ private fun ratingSourceOptions(
         description = stringResource(Res.string.settings_tracking_ratings_mdblist_description),
         enabled = mdblistConnected,
         unavailableReason = trackingUnavailableReason(TrackingBrand.MDBLIST, mdblistConnected),
+    ),
+    TrackingPickerOption(
+        value = TrackingProviderId.MAL,
+        title = ratingSourceLabel(TrackingProviderId.MAL),
+        description = stringResource(Res.string.settings_tracking_ratings_mal_description),
+        enabled = malConnected,
+        unavailableReason = if (malConnected) null else stringResource(Res.string.settings_tracking_connect_first, "MyAnimeList"),
     ),
 )
 

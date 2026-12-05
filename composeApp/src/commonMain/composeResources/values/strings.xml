@@ -1457,6 +1457,7 @@
     <string name="settings_tracking_approval_redirect">After approval, you will be redirected back automatically.</string>
     <string name="settings_tracking_connect_first">Connect %1$s first</string>
     <string name="tracking_source_mal">MyAnimeList</string>
+    <string name="settings_tracking_ratings_mal_description">Rate anime from its details page and save the score to your MyAnimeList list.</string>
     <string name="settings_tracking_mal_library_description">Your MyAnimeList Watching, Plan to Watch and Completed lists (anime only).</string>
     <string name="library_mal_title">MyAnimeList</string>
     <string name="library_mal_load_failed">Could not load MyAnimeList</string>
