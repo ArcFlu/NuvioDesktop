@@ -18,6 +18,7 @@ internal object MalStatus {
 internal data class MalListStatus(
     val status: String? = null,
     @SerialName("num_episodes_watched") val numEpisodesWatched: Int = 0,
+    val score: Int = 0,
 )
 
 @Serializable
@@ -84,6 +85,17 @@ internal object MalApi {
             url = "$MAL_API/anime/$malId/my_list_status",
             headers = headers + formHeaders,
             body = form,
+        )
+        if (response.status !in 200..299) throw MalApiException(response.status)
+    }
+
+    /** Sets only the score (0 clears it); the list status and progress stay as they are. */
+    suspend fun setScore(headers: Map<String, String>, malId: Long, score: Int) {
+        val response = httpRequestRaw(
+            method = "PUT",
+            url = "$MAL_API/anime/$malId/my_list_status",
+            headers = headers + formHeaders,
+            body = malScoreForm(score),
         )
         if (response.status !in 200..299) throw MalApiException(response.status)
     }
