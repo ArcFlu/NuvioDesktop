@@ -108,3 +108,31 @@ class MalIdResolverTest {
         assertNull(aniZipQueryFor(TrackingExternalIds(tmdb = 5), null))
     }
 }
+
+class MalLibrarySourceTest {
+    @Test
+    fun `MAL library source stays selected while MAL is connected`() {
+        val connected = com.nuvio.app.features.settings.connectedTrackingProviders(
+            trakt = false, simkl = false, mdblist = false, mal = true,
+        )
+        assertEquals(
+            com.nuvio.app.features.library.LibrarySourceMode.MAL,
+            com.nuvio.app.features.tracking.effectiveLibrarySourceMode(
+                com.nuvio.app.features.library.LibrarySourceMode.MAL,
+            ) { it in connected },
+        )
+    }
+
+    @Test
+    fun `MAL library source falls back to local when MAL is not connected`() {
+        val connected = com.nuvio.app.features.settings.connectedTrackingProviders(
+            trakt = true, simkl = false, mdblist = false, mal = false,
+        )
+        assertEquals(
+            com.nuvio.app.features.library.LibrarySourceMode.LOCAL,
+            com.nuvio.app.features.tracking.effectiveLibrarySourceMode(
+                com.nuvio.app.features.library.LibrarySourceMode.MAL,
+            ) { it in connected },
+        )
+    }
+}

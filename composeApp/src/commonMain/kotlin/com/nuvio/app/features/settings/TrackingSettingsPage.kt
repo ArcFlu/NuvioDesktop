@@ -202,6 +202,18 @@ internal fun LazyListScope.trackingSettingsContent(
     }
 }
 
+internal fun connectedTrackingProviders(
+    trakt: Boolean,
+    simkl: Boolean,
+    mdblist: Boolean,
+    mal: Boolean,
+): Set<TrackingProviderId> = buildSet {
+    if (trakt) add(TrackingProviderId.TRAKT)
+    if (simkl) add(TrackingProviderId.SIMKL)
+    if (mdblist) add(TrackingProviderId.MDBLIST)
+    if (mal) add(TrackingProviderId.MAL)
+}
+
 private enum class TrackingDataPicker {
     LIBRARY,
     WATCH_PROGRESS,
@@ -224,11 +236,8 @@ private fun TrackingDataSources(
         WatchProgressSourceCoordinator.uiState
     }.collectAsStateWithLifecycle()
     val mdblistConnected by remember { MdbListTracker.ensureLoaded(); MdbListTracker.isAuthenticated }.collectAsStateWithLifecycle()
-    val connectedProviders = buildSet {
-        if (traktConnected) add(TrackingProviderId.TRAKT)
-        if (simklConnected) add(TrackingProviderId.SIMKL)
-        if (mdblistConnected) add(TrackingProviderId.MDBLIST)
-    }
+    val malConnected by remember { MalAuthRepository.ensureLoaded(); MalAuthRepository.isAuthenticated }.collectAsStateWithLifecycle()
+    val connectedProviders = connectedTrackingProviders(traktConnected, simklConnected, mdblistConnected, malConnected)
     val effectiveLibrarySource = effectiveLibrarySourceMode(settingsUiState.librarySourceMode) { provider ->
         provider in connectedProviders
     }
