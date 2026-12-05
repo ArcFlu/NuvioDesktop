@@ -118,6 +118,7 @@ object MalAuthRepository : TrackingAuthProvider {
             TrackingCapability.LIBRARY_READ,
             TrackingCapability.WATCHED_WRITE,
             TrackingCapability.SCROBBLE,
+            TrackingCapability.RATINGS,
         ),
     )
 

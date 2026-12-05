@@ -136,3 +136,20 @@ class MalLibrarySourceTest {
         )
     }
 }
+
+class MalRatingsTest {
+    @Test
+    fun `score zero means unrated`() {
+        assertNull(malScoreToRating(0))
+        assertEquals(8.0, malScoreToRating(8))
+        assertNull(malScoreToRating(11))
+    }
+
+    @Test
+    fun `score form only carries the score and clamps to MAL's range`() {
+        assertEquals("score=7", malScoreForm(7))
+        assertEquals("score=0", malScoreForm(null))
+        assertEquals("score=10", malScoreForm(14))
+        assertTrue("status" !in malScoreForm(7))
+    }
+}
