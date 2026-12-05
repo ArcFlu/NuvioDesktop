@@ -19,6 +19,12 @@ import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.mal.MAL_PLAN_TO_WATCH_CATALOG_KEY
+import com.nuvio.app.features.mal.MalAuthRepository
+import com.nuvio.app.features.mal.MalPlanToWatchDates
+import com.nuvio.app.features.mal.MalPublicList
+import com.nuvio.app.features.mal.groupPlanToWatchByYear
+import com.nuvio.app.features.mal.sortedByMalStartDate
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +60,9 @@ object HomeRepository {
     private var collectionHeroRequestKey: String? = null
     private var lastPublishedCatalogHeroEmpty: Boolean = true
     private var lastErrorMessage: String? = null
+    private var planToWatchDates: MalPlanToWatchDates? = null
+    private var planToWatchDatesUser: String? = null
+    private var planToWatchDatesJob: Job? = null
 
     fun refresh(
         addons: List<ManagedAddon>,
@@ -264,24 +273,42 @@ object HomeRepository {
         fun HomeCatalogSection.withPosterOverlay(): HomeCatalogSection =
             copy(items = items.reapplyCustomPosterUrls(posterPattern))
 
+        fun publishedSection(definition: HomeCatalogDefinition): HomeCatalogSection? {
+            val preference = preferences[definition.key]
+            if (preference?.enabled == false) return null
+
+            val section = cachedSections[definition.cacheKey]
+                ?.withPosterOverlay()
+                ?.withReleaseFilter()
+                ?: return null
+            if (section.items.isEmpty()) return null
+            val customTitle = preference?.customTitle.orEmpty()
+            return section.copy(
+                title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
+                // The addon name is not part of the cache key, so a rename shows up here.
+                subtitle = definition.addonName,
+                addonName = definition.addonName,
+            )
+        }
+        val malDates = planToWatchDatesOrFetch()
         val sections = currentDefinitions
             .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
-            .mapNotNull { definition ->
-                val preference = preferences[definition.key]
-                if (preference?.enabled == false) return@mapNotNull null
-
-                val section = cachedSections[definition.cacheKey]
-                    ?.withPosterOverlay()
-                    ?.withReleaseFilter()
-                    ?: return@mapNotNull null
-                if (section.items.isEmpty()) return@mapNotNull null
-                val customTitle = preference?.customTitle.orEmpty()
-                section.copy(
-                    title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
-                    // The addon name is not part of the cache key, so a rename shows up here.
-                    subtitle = definition.addonName,
-                    addonName = definition.addonName,
-                )
+            .flatMap { definition ->
+                val row = publishedSection(definition)
+                    ?: return@flatMap emptyList()
+                if (definition.key != MAL_PLAN_TO_WATCH_CATALOG_KEY || malDates == null) return@flatMap listOf(row)
+                val sorted = row.copy(items = row.items.sortedByMalStartDate(malDates))
+                // Year rows come right under the main Plan To Watch row.
+                listOf(sorted) + groupPlanToWatchByYear(row.items, malDates, (CurrentDateProvider.todayIsoDate().take(4).toIntOrNull() ?: 2026))
+                    .map { (label, items) ->
+                        sorted.copy(
+                            key = "${row.key}#$label",
+                            title = "${row.title} · $label",
+                            items = items,
+                            availableItemCount = items.size,
+                            hasMore = false,
+                        )
+                    }
             }
 
         if (snapshot.heroEnabled && !heroSourcesResolved) {
@@ -322,6 +349,23 @@ object HomeRepository {
             errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
         )
         if (_uiState.value != nextState) _uiState.value = nextState
+    }
+
+    /** Start dates of the MAL Plan To Watch list, or null until they are fetched (a publish follows). */
+    private fun planToWatchDatesOrFetch(): MalPlanToWatchDates? {
+        if (currentDefinitions.none { it.key == MAL_PLAN_TO_WATCH_CATALOG_KEY }) return null
+        val username = MalAuthRepository.uiState.value.username?.takeIf { it.isNotBlank() } ?: return null
+        if (planToWatchDatesUser == username) return planToWatchDates
+        if (planToWatchDatesJob?.isActive == true) return null
+        planToWatchDatesJob = scope.launch {
+            val dates = runCatching { MalPublicList.planToWatch(username) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull()
+            planToWatchDatesUser = username
+            planToWatchDates = dates
+            if (dates != null) publishCurrentState(_uiState.value.isLoading, currentRequestKey, keepHeroItems = true)
+        }
+        return null
     }
 
     private suspend fun HomeCatalogDefinition.toRow(forceRefresh: Boolean): LoadedHomeRow {
