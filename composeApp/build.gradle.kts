@@ -134,6 +134,20 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
             )
         }
 
+        outDir.resolve("com/nuvio/app/features/mal").apply {
+            mkdirs()
+            resolve("MalConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.mal
+                |
+                |object MalConfig {
+                |    const val CLIENT_ID = "${props.getProperty("MAL_CLIENT_ID", "")}"
+                |    const val REDIRECT_URI = "${props.getProperty("MAL_REDIRECT_URI", "http://localhost/callback")}"
+                |}
+                """.trimMargin()
+            )
+        }
+
         outDir.resolve("com/nuvio/app/features/simkl").apply {
             mkdirs()
             resolve("SimklConfig.kt").writeText(

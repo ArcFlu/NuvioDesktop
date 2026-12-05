@@ -27,6 +27,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.mal.MalAuthRepository
 import com.nuvio.app.features.simkl.SimklAnimeIdPreference
 import com.nuvio.app.features.simkl.SimklAuthUiState
 import com.nuvio.app.features.simkl.SimklConnectionMode
@@ -93,6 +94,8 @@ import nuvio.composeapp.generated.resources.settings_mdblist_library_lists_summa
 import nuvio.composeapp.generated.resources.settings_trakt_comments
 import nuvio.composeapp.generated.resources.settings_trakt_comments_description
 import nuvio.composeapp.generated.resources.tracking_source_simkl
+import nuvio.composeapp.generated.resources.tracking_source_mal
+import nuvio.composeapp.generated.resources.settings_tracking_mal_library_description
 import nuvio.composeapp.generated.resources.tracking_watch_progress_dialog_subtitle
 import nuvio.composeapp.generated.resources.trakt_all_history
 import nuvio.composeapp.generated.resources.trakt_continue_watching_subtitle
@@ -519,6 +522,7 @@ private fun librarySourceOptions(
 ): List<TrackingPickerOption<LibrarySourceMode>> {
     val traktAvailable = isTrackingBrandAvailable(TrackingBrand.TRAKT, traktConnected, simklConnected)
     val simklAvailable = isTrackingBrandAvailable(TrackingBrand.SIMKL, traktConnected, simklConnected)
+    val malConnected by MalAuthRepository.isAuthenticated.collectAsStateWithLifecycle()
     return listOf(
         TrackingPickerOption(
             value = LibrarySourceMode.LOCAL,
@@ -545,6 +549,13 @@ private fun librarySourceOptions(
             description = stringResource(Res.string.settings_mdblist_library_description),
             enabled = mdblistConnected,
             unavailableReason = trackingUnavailableReason(TrackingBrand.MDBLIST, mdblistConnected),
+        ),
+        TrackingPickerOption(
+            value = LibrarySourceMode.MAL,
+            title = stringResource(Res.string.tracking_source_mal),
+            description = stringResource(Res.string.settings_tracking_mal_library_description),
+            enabled = malConnected,
+            unavailableReason = if (malConnected) null else stringResource(Res.string.settings_tracking_connect_first, "MyAnimeList"),
         ),
     )
 }
@@ -675,6 +686,7 @@ private fun librarySourceModeLabel(source: LibrarySourceMode): String = when (so
     LibrarySourceMode.LOCAL -> stringResource(Res.string.trakt_library_source_nuvio)
     LibrarySourceMode.SIMKL -> stringResource(Res.string.tracking_source_simkl)
     LibrarySourceMode.MDBLIST -> stringResource(Res.string.tracking_source_mdblist)
+    LibrarySourceMode.MAL -> stringResource(Res.string.tracking_source_mal)
 }
 
 @Composable
