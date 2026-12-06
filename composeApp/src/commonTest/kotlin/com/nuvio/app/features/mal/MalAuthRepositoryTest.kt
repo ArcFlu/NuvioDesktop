@@ -2,6 +2,7 @@ package com.nuvio.app.features.mal
 
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -106,6 +107,75 @@ class MalIdResolverTest {
         assertEquals("imdb_id=tt1", aniZipQueryFor(TrackingExternalIds(imdb = "tt1"), null))
         assertNull(aniZipQueryFor(TrackingExternalIds(imdb = "tt1"), 2))
         assertNull(aniZipQueryFor(TrackingExternalIds(tmdb = 5), null))
+    }
+
+    private val ovaBody = """{"mappings":{"mal_id":8857,"type":"OVA","imdb_id":"tt2098308"}}"""
+    private val tvBody = """{"mappings":{"mal_id":10165,"type":"TV","imdb_id":"tt2098308"}}"""
+    private val imdb = TrackingExternalIds(imdb = "tt2098308")
+
+    @Test
+    fun `ani zip type tells main entries from side stories`() {
+        assertEquals("OVA", parseAniZipType(ovaBody))
+        assertEquals("TV", parseAniZipType(tvBody))
+        assertNull(parseAniZipType("""{"mappings":{"mal_id":1}}"""))
+        assertEquals(true, isMainAniZipType("TV"))
+        assertEquals(true, isMainAniZipType("MOVIE"))
+        assertEquals(true, isMainAniZipType(null))
+        assertEquals(false, isMainAniZipType("OVA"))
+        assertEquals(false, isMainAniZipType("SPECIAL"))
+        assertEquals(false, isMainAniZipType("MUSIC"))
+    }
+
+    @Test
+    fun `main series candidates prefer the parent story then prequel then sequel`() {
+        val body = """{"related_anime":[
+            {"node":{"id":3,"title":"A"},"relation_type":"sequel"},
+            {"node":{"id":2,"title":"B"},"relation_type":"prequel"},
+            {"node":{"id":9,"title":"C"},"relation_type":"side_story"},
+            {"node":{"id":1,"title":"D"},"relation_type":"parent_story"}]}"""
+        assertEquals(listOf(1L, 2L, 3L), parseMalMainSeriesCandidates(body))
+        assertEquals(
+            listOf(10165L),
+            parseMalMainSeriesCandidates("""{"related_anime":[{"node":{"id":10165},"relation_type":"sequel"}]}"""),
+        )
+        assertEquals(emptyList(), parseMalMainSeriesCandidates("""{"related_anime":[{"node":{"id":9},"relation_type":"other"}]}"""))
+        assertEquals(emptyList(), parseMalMainSeriesCandidates("not json"))
+        assertEquals(true, isMainMalMediaType("tv"))
+        assertEquals(true, isMainMalMediaType("movie"))
+        assertEquals(false, isMainMalMediaType("ova"))
+        assertEquals(false, isMainMalMediaType(null))
+    }
+
+    @Test
+    fun `an imdb id that maps to an ova resolves to its main series`() = runTest {
+        val asked = mutableListOf<Long>()
+        val resolver = MalIdLookup({ 200 to ovaBody }) { id -> asked += id; 10165L }
+        assertEquals(10165L, resolver.resolve(imdb, null))
+        assertEquals(10165L, resolver.resolve(imdb, 1))
+        assertEquals(listOf(8857L), asked) // remembered after the first lookup
+    }
+
+    @Test
+    fun `an ova without a main series is kept`() = runTest {
+        assertEquals(8857L, MalIdLookup({ 200 to ovaBody }) { null }.resolve(imdb, null))
+    }
+
+    @Test
+    fun `a main tv entry and kitsu lookups never ask for a main series`() = runTest {
+        var asked = false
+        val tv = MalIdLookup({ 200 to tvBody }) { asked = true; 1L }
+        assertEquals(10165L, tv.resolve(imdb, null))
+        val kitsu = MalIdLookup({ 200 to ovaBody }) { asked = true; 1L }
+        assertEquals(8857L, kitsu.resolve(TrackingExternalIds(kitsu = 5512), null))
+        assertEquals(false, asked)
+    }
+
+    @Test
+    fun `a failed main series lookup uses the entry now and is not remembered`() = runTest {
+        var attempts = 0
+        val resolver = MalIdLookup({ 200 to ovaBody }) { if (attempts++ == 0) error("offline") else 10165L }
+        assertEquals(8857L, resolver.resolve(imdb, null))
+        assertEquals(10165L, resolver.resolve(imdb, null))
     }
 }
 
