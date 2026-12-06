@@ -16,7 +16,19 @@ private const val ANI_ZIP_MAPPINGS = "https://api.ani.zip/mappings"
 private data class AniZipResponse(val mappings: AniZipMappings? = null)
 
 @Serializable
-private data class AniZipMappings(@SerialName("mal_id") val malId: Long? = null)
+private data class AniZipMappings(
+    @SerialName("mal_id") val malId: Long? = null,
+    val type: String? = null,
+)
+
+/** ani.zip's media type for the mapped entry ("TV", "MOVIE", "OVA", "SPECIAL", ...), upper-cased. */
+internal fun parseAniZipType(body: String): String? =
+    runCatching {
+        Json { ignoreUnknownKeys = true }.decodeFromString<AniZipResponse>(body).mappings?.type
+    }.getOrNull()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+
+/** True for the entries that are the show itself; OVAs, specials and music videos are side stories. */
+internal fun isMainAniZipType(type: String?): Boolean = type == null || type == "TV" || type == "MOVIE"
 
 internal fun parseAniZipMalId(body: String): Long? =
     runCatching {
@@ -32,8 +44,15 @@ internal fun aniZipQueryFor(ids: TrackingExternalIds, season: Int?): String? = w
     else -> null
 }
 
-/** Maps IMDb/Kitsu/MAL ids to a MAL id. A 404 from ani.zip means the title is not an anime. */
-internal object MalIdResolver {
+/**
+ * Maps IMDb/Kitsu/MAL ids to a MAL id. A 404 from ani.zip means the title is not an anime. An IMDb
+ * id can map to an OVA or special that shares the show's id, so a side story found that way is
+ * replaced by its main series through [mainSeriesOf] (the entry itself is kept when it has none).
+ */
+internal class MalIdLookup(
+    private val request: suspend (String) -> Pair<Int, String>?,
+    private val mainSeriesOf: suspend (Long) -> Long?,
+) {
     private val cache = mutableMapOf<String, Long?>()
     private val lock = Mutex()
 
@@ -41,20 +60,42 @@ internal object MalIdResolver {
         ids.mal?.let { return it }
         val query = aniZipQueryFor(ids, season) ?: return null
         lock.withLock { if (cache.containsKey(query)) return cache[query] }
-        val response = runCatching {
-            httpRequestRaw(
-                method = "GET",
-                url = "$ANI_ZIP_MAPPINGS?$query",
-                headers = mapOf("Accept" to "application/json"),
-                body = "",
-            )
-        }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return null
-        val malId = when {
-            response.status == 404 -> null
-            response.status in 200..299 -> parseAniZipMalId(response.body)
+        val (status, body) = runCatching { request("$ANI_ZIP_MAPPINGS?$query") }
+            .onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return null
+        var malId = when {
+            status == 404 -> null
+            status in 200..299 -> parseAniZipMalId(body)
             else -> return null // transient: do not cache
+        }
+        if (malId != null && query.startsWith("imdb_id=") && !isMainAniZipType(parseAniZipType(body))) {
+            val main = try {
+                mainSeriesOf(malId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return malId // transient: use the entry now, look again next time
+            }
+            if (main != null) malId = main
         }
         lock.withLock { cache[query] = malId }
         return malId
     }
+}
+
+private suspend fun aniZipRequest(url: String): Pair<Int, String> {
+    val response = httpRequestRaw(
+        method = "GET",
+        url = url,
+        headers = mapOf("Accept" to "application/json"),
+        body = "",
+    )
+    return response.status to response.body
+}
+
+internal object MalIdResolver {
+    private val lookup = MalIdLookup(::aniZipRequest) { malId ->
+        MalAuthRepository.authorizedHeaders()?.let { MalApi.mainSeriesOf(it, malId) }
+    }
+
+    suspend fun resolve(ids: TrackingExternalIds, season: Int?): Long? = lookup.resolve(ids, season)
 }
