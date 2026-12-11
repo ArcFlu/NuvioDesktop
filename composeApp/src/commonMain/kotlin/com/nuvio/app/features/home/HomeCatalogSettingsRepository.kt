@@ -82,7 +82,7 @@ internal data class HomeCatalogSettingsSnapshot(
 )
 
 @Serializable
-private data class StoredHomeCatalogPreference(
+internal data class StoredHomeCatalogPreference(
     val key: String,
     val customTitle: String = "",
     val enabled: Boolean = true,
@@ -97,7 +97,40 @@ private data class StoredHomeCatalogSettingsPayload(
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
+    val homeRowsTrimDone: Boolean = false,
 )
+
+/** Rows kept enabled by the one-time Home rows trim, in display order. */
+internal val HOME_ROWS_TRIM_KEYS = listOf(
+    "com.sagetendo.mal-stremio-addon:anime:plan_to_watch",
+    "com.sagetendo.mal-stremio-addon:anime:watching",
+    "com.sagetendo.mal-stremio-addon:anime:seasonal",
+    "com.nuvio.tmdb.catalogs:movie:trending-movies",
+    "com.nuvio.tmdb.catalogs:series:trending-series",
+)
+
+/**
+ * Enables [keepKeys] (in that order, first in the list) and disables every other row.
+ * Hero source flags, custom titles and unrelated settings are left untouched.
+ */
+internal fun trimHomeRowPreferences(
+    preferences: Map<String, StoredHomeCatalogPreference>,
+    keepKeys: List<String> = HOME_ROWS_TRIM_KEYS,
+): Map<String, StoredHomeCatalogPreference> {
+    val keepSet = keepKeys.toSet()
+    val others = preferences.values
+        .filter { it.key !in keepSet }
+        .sortedBy { it.order }
+    val result = linkedMapOf<String, StoredHomeCatalogPreference>()
+    keepKeys.forEachIndexed { index, key ->
+        val current = preferences[key] ?: StoredHomeCatalogPreference(key = key)
+        result[key] = current.copy(enabled = true, order = index)
+    }
+    others.forEachIndexed { index, pref ->
+        result[pref.key] = pref.copy(enabled = false, order = keepKeys.size + index)
+    }
+    return result
+}
 
 object HomeCatalogSettingsRepository {
     const val HERO_SOURCE_SELECTION_LIMIT = 2
@@ -134,9 +167,11 @@ object HomeCatalogSettingsRepository {
     private var showCatalogType = true
     private var hideUnreleasedContent = false
     private var followAddonsOrder = false
+    private var homeRowsTrimDone = false
 
     fun onProfileChanged() {
         hasLoaded = false
+        homeRowsTrimDone = false
         preferences = emptyMap()
         heroEnabled = true
         showCatalogType = true
@@ -153,6 +188,7 @@ object HomeCatalogSettingsRepository {
 
     fun clearLocalState() {
         hasLoaded = false
+        homeRowsTrimDone = false
         definitions = emptyList()
         collectionDefinitions = emptyList()
         lastCatalogSync = null
@@ -174,6 +210,7 @@ object HomeCatalogSettingsRepository {
         syncMutex.withLock {
             syncCatalogsInternal(addons, catalogDefinitions)
         }
+        HomeCatalogSettingsSyncService.runHomeRowsTrimIfNeeded()
     }
 
     private fun syncCatalogsInternal(
@@ -227,6 +264,33 @@ object HomeCatalogSettingsRepository {
         publish()
         persist()
         HomeRepository.applyCurrentSettings()
+    }
+
+    internal fun isHomeRowsTrimDone(): Boolean {
+        ensureLoaded()
+        return homeRowsTrimDone
+    }
+
+    /** True once every kept row exists in the loaded addon catalog definitions. */
+    internal fun canApplyHomeRowsTrim(): Boolean {
+        ensureLoaded()
+        val known = definitions.mapTo(mutableSetOf()) { it.key }
+        return HOME_ROWS_TRIM_KEYS.all { it in known }
+    }
+
+    /** Applies the trim locally and persists it. Does not set the done flag. */
+    internal fun applyHomeRowsTrim() {
+        ensureLoaded()
+        preferences = trimHomeRowPreferences(preferences)
+        publish()
+        persist()
+        HomeRepository.applyCurrentSettings()
+    }
+
+    internal fun markHomeRowsTrimDone() {
+        ensureLoaded()
+        homeRowsTrimDone = true
+        persist()
     }
 
     internal fun snapshot(): HomeCatalogSettingsSnapshot {
@@ -377,6 +441,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             followAddonsOrder = parsedPayload.followAddonsOrder
+            homeRowsTrimDone = parsedPayload.homeRowsTrimDone
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return
@@ -506,6 +571,7 @@ object HomeCatalogSettingsRepository {
                 hideUnreleasedContent = hideUnreleasedContent,
                 followAddonsOrder = followAddonsOrder,
                 items = preferences.values.sortedBy { it.order },
+                homeRowsTrimDone = homeRowsTrimDone,
             ),
         )
         if (payload == lastPersistedPayload) return

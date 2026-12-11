@@ -16,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -90,7 +92,36 @@ object HomeCatalogSettingsSyncService {
     @Volatile
     private var cachedSharedSettings: CachedSharedSettings? = null
 
+    private val trimMutex = Mutex()
+
+    /**
+     * One-time Home rows trim. Runs only after the initial pull for the active profile has
+     * completed and the addon catalogs are loaded; sets the local done flag only if the push
+     * to the account succeeded.
+     */
+    suspend fun runHomeRowsTrimIfNeeded() {
+        val token = currentPullToken() ?: return
+        if (!hasCompletedInitialPull(token)) return
+        trimMutex.withLock {
+            if (currentPullToken() != token) return
+            if (HomeCatalogSettingsRepository.isHomeRowsTrimDone()) return
+            if (!HomeCatalogSettingsRepository.canApplyHomeRowsTrim()) return
+            HomeCatalogSettingsRepository.applyHomeRowsTrim()
+            if (pushToRemote(token)) {
+                HomeCatalogSettingsRepository.markHomeRowsTrimDone()
+                log.i { "runHomeRowsTrimIfNeeded — trim applied and pushed" }
+            } else {
+                log.w { "runHomeRowsTrimIfNeeded — push failed; will retry on next catalog sync" }
+            }
+        }
+    }
+
     suspend fun pullFromServer(profileId: Int) {
+        pullFromServerInternal(profileId)
+        runHomeRowsTrimIfNeeded()
+    }
+
+    private suspend fun pullFromServerInternal(profileId: Int) {
         runCatching {
             val pullToken = currentPullToken(profileId) ?: return
             val localPayload = HomeCatalogSettingsRepository.exportToSyncPayload()
@@ -146,8 +177,8 @@ object HomeCatalogSettingsSyncService {
         }
     }
 
-    private suspend fun pushToRemote(token: PullToken) {
-        runCatching {
+    private suspend fun pushToRemote(token: PullToken): Boolean {
+        return runCatching {
             val payload = HomeCatalogSettingsRepository.exportToSyncPayload()
             val jsonElement = mergedSharedPayloadJson(token, payload)
 
@@ -162,7 +193,7 @@ object HomeCatalogSettingsSyncService {
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }
-        }
+        }.isSuccess
     }
 
     private fun currentPullToken(profileId: Int = ProfileRepository.activeProfileId): PullToken? {
