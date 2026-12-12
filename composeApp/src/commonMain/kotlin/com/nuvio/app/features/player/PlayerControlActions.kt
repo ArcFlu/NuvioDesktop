@@ -138,8 +138,8 @@ internal fun PlayerControlActions(
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
     )
-    // Minimal: only next episode stays on the row; everything else opens from one "..." button.
-    val collapsedCount = if (onNextEpisodeClick != null) 1 else 0
+    // Next episode, subtitles and audio stay on the row; everything else opens from one "..." button.
+    val collapsedCount = (if (onNextEpisodeClick != null) 1 else 0) + 2
     val hasOverflow = actions.size > collapsedCount
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -256,12 +256,6 @@ internal fun playerControlActions(
             stringResource(Res.string.compose_player_audio), onAudioClick,
             painter = appIconPainter(AppIconResource.PlayerAudioFilled),
         ),
-        onChaptersClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.compose_player_chapters), it,
-                icon = Icons.AutoMirrored.Rounded.Toc,
-            )
-        },
         onSourcesClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_sources), it,
@@ -272,6 +266,12 @@ internal fun playerControlActions(
             PlayerControlAction(
                 stringResource(Res.string.compose_player_episodes), it,
                 painter = appIconPainter(AppIconResource.PlayerEpisodes),
+            )
+        },
+        onChaptersClick?.let {
+            PlayerControlAction(
+                stringResource(Res.string.compose_player_chapters), it,
+                icon = Icons.AutoMirrored.Rounded.Toc,
             )
         },
         PlayerControlAction(
