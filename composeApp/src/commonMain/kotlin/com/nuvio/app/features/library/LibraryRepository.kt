@@ -7,6 +7,7 @@ import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonLibraryAction
+import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.library.sync.LibrarySyncAdapter
 import com.nuvio.app.features.library.sync.SupabaseLibrarySyncAdapter
 import com.nuvio.app.features.library.sync.consumeCursorPages
@@ -366,6 +367,19 @@ object LibraryRepository {
         persist(snapshot)
         publish()
         pushToServer(snapshot)
+    }
+
+    /** Keeps whatever is being played in the local library. Tracking provider lists are never written. */
+    fun saveFromPlayback(item: LibraryItem) {
+        ensureTrackingProvidersRegistered()
+        TrackingProviderRegistry.ensureLoaded()
+        val addable = shouldAddToLibraryFromPlayback(
+            item = item,
+            isLocalSource = activeLibraryProvider() == null,
+            isSaved = { isSaved(item.id, item.type) },
+        )
+        if (!addable) return
+        withAddonLibraryEvent(item.id, item.type) { save(item) }
     }
 
     fun remove(id: String) {
@@ -763,6 +777,17 @@ private val LibraryItem.isServerItem: Boolean
     get() = ServerItemRef.isServerId(id)
 private const val DEFAULT_LOCAL_LIBRARY_TAB_TITLE = "Nuvio Library"
 private const val DEFAULT_LIBRARY_OTHER_TITLE = "Other"
+
+internal fun shouldAddToLibraryFromPlayback(
+    item: LibraryItem,
+    isLocalSource: Boolean,
+    isSaved: () -> Boolean,
+): Boolean =
+    isLocalSource &&
+        item.id.isNotBlank() &&
+        !item.isServerItem &&
+        !item.type.equals(CloudLibraryContentType, ignoreCase = true) &&
+        !isSaved()
 
 internal fun localLibraryListTab(): TrackingLibraryTab =
     TrackingLibraryTab(

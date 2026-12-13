@@ -10,6 +10,8 @@ import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -1414,6 +1416,7 @@ object WatchProgressRepository {
             ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(entry.parentMetaId)
         }
 
+        LibraryRepository.saveFromPlayback(entry.toPlaybackLibraryItem())
         upsertLocalEntry(entry)
         markProgressDirty(entry)
         progressProvider?.applyOptimisticProgress(entry)
@@ -1844,3 +1847,15 @@ internal fun projectWatchProgressUiState(
     hasLoadedRemoteProgress =
         providerSnapshot?.hasLoadedRemoteProgress ?: hasLoadedNuvioRemoteProgress,
 )
+
+private fun WatchProgressEntry.toPlaybackLibraryItem(): LibraryItem =
+    LibraryItem(
+        id = parentMetaId,
+        type = parentMetaType,
+        name = title,
+        poster = poster,
+        banner = background,
+        logo = logo,
+        imdbId = parentMetaId.takeIf { it.startsWith("tt") },
+        savedAtEpochMs = 0L,
+    )

@@ -3,6 +3,7 @@ package com.nuvio.app.features.library
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -14,6 +15,39 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LibraryRepositoryTest {
+
+    private fun playbackItem(id: String = "tt1", type: String = "series") =
+        LibraryItem(id = id, type = type, name = "Show", savedAtEpochMs = 0L)
+
+    @Test
+    fun `playback adds an unsaved title once`() {
+        val saved = mutableSetOf<String>()
+        val added = List(3) { playbackItem() }.count { item ->
+            shouldAddToLibraryFromPlayback(item, isLocalSource = true, isSaved = { item.id in saved })
+                .also { add -> if (add) saved += item.id }
+        }
+
+        assertEquals(1, added)
+    }
+
+    @Test
+    fun `playback leaves an already saved title alone`() {
+        assertFalse(shouldAddToLibraryFromPlayback(playbackItem(), isLocalSource = true, isSaved = { true }))
+    }
+
+    @Test
+    fun `playback never adds when a tracking provider is the library source`() {
+        assertFalse(shouldAddToLibraryFromPlayback(playbackItem(), isLocalSource = false, isSaved = { false }))
+    }
+
+    @Test
+    fun `playback skips media server and cloud items`() {
+        val serverItem = playbackItem(id = ServerItemRef("server", "item").encode())
+        val cloudItem = playbackItem(type = "cloud")
+
+        assertFalse(shouldAddToLibraryFromPlayback(serverItem, isLocalSource = true, isSaved = { false }))
+        assertFalse(shouldAddToLibraryFromPlayback(cloudItem, isLocalSource = true, isSaved = { false }))
+    }
 
     @Test
     fun `display title uses exact type formatting`() {
