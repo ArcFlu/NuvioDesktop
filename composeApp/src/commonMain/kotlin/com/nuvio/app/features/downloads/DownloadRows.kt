@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.themeWhite
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -257,7 +258,7 @@ private fun TransferButton(
             val isDownloading = item.status == DownloadStatus.Downloading
             val trackColor = tokens.colors.borderStrong
             val strokeWidth = NuvioTokens.Space.s2
-            val ringColor = if (isDownloading) Color.White else tokens.colors.textMuted
+            val ringColor = if (isDownloading) themeWhite() else tokens.colors.textMuted
             val ringModifier = Modifier
                 .size(NuvioTokens.Space.s32)
                 .then(
