@@ -200,12 +200,12 @@ internal fun PlayerControlsShell(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
+                .height(PlayerControlStyle.TopScrimHeight)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.7f),
+                            Color.Black.copy(alpha = PlayerControlStyle.TopScrimMaxAlpha),
                             Color.Transparent,
                         ),
                     ),
@@ -215,13 +215,13 @@ internal fun PlayerControlsShell(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (useLegacyLayout) 220.dp else 260.dp)
+                .height(if (useLegacyLayout) 220.dp else PlayerControlStyle.BottomScrimHeight)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.Black.copy(alpha = if (useLegacyLayout) 0.7f else 0.8f),
+                            Color.Black.copy(alpha = if (useLegacyLayout) 0.7f else PlayerControlStyle.BottomScrimMaxAlpha),
                         ),
                     ),
                 ),
