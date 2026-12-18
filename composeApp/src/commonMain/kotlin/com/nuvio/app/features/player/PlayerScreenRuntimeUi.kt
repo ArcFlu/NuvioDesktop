@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -263,6 +264,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             stringResource(Res.string.player_still_watching_countdown, stillWatchingCountdown ?: 0)
         !nextEpisodeForControls.hasAired && !nextEpisodeForControls.unairedMessage.isNullOrBlank() ->
             nextEpisodeForControls.unairedMessage.orEmpty()
+        (nextEpisodeAutoPlayCountdown ?: 0) > 0 && nextEpisodeAutoPlayCountdownTotal > 0 ->
+            stringResource(Res.string.player_next_episode_in_countdown, nextEpisodeAutoPlayCountdown ?: 0)
         nextEpisodeAutoPlaySearching -> stringResource(Res.string.player_next_episode_finding_source)
         !nextEpisodeAutoPlaySourceName.isNullOrBlank() && nextEpisodeAutoPlayCountdown != null ->
             stringResource(
@@ -556,16 +559,20 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         nextEpisodeThumbnailBlurred = metaScreenSettingsUiState.blurUnwatchedEpisodes && nextEpisodeInfo?.isWatched == false,
         nextEpisodeStatus = nextEpisodeStatus,
         nextEpisodeActionLabel = if (nextEpisodeForControls?.hasAired == true) {
-            stringResource(Res.string.detail_btn_play)
+            if (nextEpisodeAutoPlayCountdownTotal > 0) stringResource(Res.string.player_next_episode_play_now) else stringResource(Res.string.detail_btn_play)
         } else {
             stringResource(Res.string.player_next_episode_unaired)
         },
         nextEpisodePlayable = nextEpisodeInfo?.hasAired == true,
-        nextEpisodeExitLabel = if (stillWatchingCountdown != null) {
-            stringResource(Res.string.player_still_watching_exit)
-        } else {
-            ""
+        nextEpisodeExitLabel = when {
+            stillWatchingCountdown != null -> stringResource(Res.string.player_still_watching_exit)
+            nextEpisodeAutoPlayCountdownTotal > 0 && nextEpisodeAutoPlayCountdown != null ->
+                stringResource(Res.string.player_next_episode_cancel)
+            else -> ""
         },
+        nextEpisodeCountdownRemaining = nextEpisodeAutoPlayCountdown ?: 0,
+        nextEpisodeCountdownTotal = if (nextEpisodeAutoPlayCountdown != null) nextEpisodeAutoPlayCountdownTotal else 0,
+        skipButtonSeconds = ThemeSettingsRepository.skipButtonSeconds.collectAsState().value,
     )
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
@@ -1173,6 +1180,12 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         "playNextEpisode" -> {
             if (stillWatchingCountdown != null) {
                 if (!partyBlocksControl()) onStillWatchingContinue()
+            } else if (nextEpisodeInfo?.hasAired == true && nextEpisodeAutoPlayCountdownTotal > 0 && nextEpisodeAutoPlayCountdown != null) {
+                // Play now during the countdown: stop the timer and advance immediately.
+                if (!partyBlocksControl()) {
+                    cancelNextEpisodeAutoPlay()
+                    playNextEpisode()
+                }
             } else if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 if (!partyBlocksControl()) playNextEpisode()
             }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.player.skip.shouldRunNextEpisodeCountdown
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -955,7 +956,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                     consecutiveAutoPlayCount = consecutiveAutoPlayCount,
                     threshold = playerSettingsUiState.stillWatchingEpisodeThreshold,
                 ) -> enterStillWatchingPrompt()
-                autoPlayNextEpisode && nextEpisodeHasAired -> playNextEpisode(automatic = true)
+                shouldRunNextEpisodeCountdown(
+                    autoPlayEnabled = autoPlayNextEpisode,
+                    nextEpisodeAired = nextEpisodeHasAired,
+                    atThreshold = shouldShow,
+                    dismissed = nextEpisodeCardDismissed,
+                    partyGuest = isPartyControlLocked,
+                ) -> playNextEpisode(automatic = true)
             }
         } else if (!shouldShow && (stillWatchingCountdown == null || nextEpisodeInfo == null)) {
             showNextEpisodeCard = false

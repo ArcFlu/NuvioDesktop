@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.player.skip.DEFAULT_NEXT_EPISODE_COUNTDOWN_SECONDS
+import com.nuvio.app.features.player.skip.NEXT_EPISODE_COUNTDOWN_OPTIONS
+import com.nuvio.app.features.player.skip.normalizeNextEpisodeCountdownSeconds
 import com.nuvio.app.core.ui.AppFont
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.CustomThemeColors
@@ -39,6 +42,9 @@ object ThemeSettingsRepository {
 
     private val _appFont = MutableStateFlow(AppFont.DEFAULT)
     val appFont: StateFlow<AppFont> = _appFont.asStateFlow()
+
+    private val _nextEpisodeCountdownSeconds = MutableStateFlow(DEFAULT_NEXT_EPISODE_COUNTDOWN_SECONDS)
+    val nextEpisodeCountdownSeconds: StateFlow<Int> = _nextEpisodeCountdownSeconds.asStateFlow()
 
     private val _skipButtonSeconds = MutableStateFlow(DEFAULT_SKIP_BUTTON_SECONDS)
     val skipButtonSeconds: StateFlow<Int> = _skipButtonSeconds.asStateFlow()
@@ -82,6 +88,7 @@ object ThemeSettingsRepository {
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
         _appFont.value = AppFont.DEFAULT
         _skipButtonSeconds.value = DEFAULT_SKIP_BUTTON_SECONDS
+        _nextEpisodeCountdownSeconds.value = DEFAULT_NEXT_EPISODE_COUNTDOWN_SECONDS
         _amoledEnabled.value = false
         _liquidGlassNativeTabBarEnabled.value = false
         _desktopNavigationLayout.value = DesktopNavigationLayout.Default
@@ -104,6 +111,7 @@ object ThemeSettingsRepository {
         applyProfileTheme(ProfileRepository.activeProfileId)
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
         _appFont.value = AppFont.fromName(ThemeSettingsStorage.loadAppFont())
+        _nextEpisodeCountdownSeconds.value = normalizeNextEpisodeCountdownSeconds(ThemeSettingsStorage.loadNextEpisodeCountdownSeconds())
         _skipButtonSeconds.value = normalizeSkipButtonSeconds(ThemeSettingsStorage.loadSkipButtonSeconds())
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: false
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
@@ -137,6 +145,13 @@ object ThemeSettingsRepository {
         _customThemePreference.value = selectedColors
         _selectedThemePreference.value = AppTheme.CUSTOM
         applyEffectiveTheme()
+    }
+
+    fun setNextEpisodeCountdownSeconds(seconds: Int) {
+        ensureLoaded()
+        if (seconds !in NEXT_EPISODE_COUNTDOWN_OPTIONS || _nextEpisodeCountdownSeconds.value == seconds) return
+        _nextEpisodeCountdownSeconds.value = seconds
+        ThemeSettingsStorage.saveNextEpisodeCountdownSeconds(seconds)
     }
 
     fun setSkipButtonSeconds(seconds: Int) {

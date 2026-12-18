@@ -74,6 +74,7 @@ const nextEpisodeStatus = document.getElementById("nextEpisodeStatus");
 const nextEpisodeAction = document.getElementById("nextEpisodeAction");
 const nextEpisodeExit = document.getElementById("nextEpisodeExit");
 const nextEpisodeExitLabel = document.getElementById("nextEpisodeExitLabel");
+const nextEpisodeProgressFill = document.getElementById("nextEpisodeProgressFill");
 const sourcesButton = document.getElementById("sourcesButton");
 const episodesButton = document.getElementById("episodesButton");
 const chaptersButton = document.getElementById("chaptersButton");
@@ -350,6 +351,9 @@ let state = {
   nextEpisodeActionLabel: "Play",
   nextEpisodePlayable: false,
   nextEpisodeExitLabel: "",
+  nextEpisodeCountdownRemaining: 0,
+  nextEpisodeCountdownTotal: 0,
+  skipButtonSeconds: 5,
   showSubmitIntro: false,
   showVideoSettings: false,
   showSources: false,
@@ -2617,12 +2621,14 @@ const resetSkipPromptAutoHide = () => {
 
 const startSkipPromptAutoHide = () => {
   if (skipPromptAutoHideActive || skipPromptAutoHidden) return;
+  // "Skip button duration" setting (5/10/15 s).
+  const skipVisibleMs = Math.max(1, Number(state.skipButtonSeconds) || 5) * 1000;
   skipPromptAutoHideActive = true;
   skipPromptProgress.style.transition = "none";
   skipPromptProgress.style.width = "0%";
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
-      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : 10000}ms linear`;
+      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : skipVisibleMs}ms linear`;
       skipPromptProgress.style.width = "100%";
     });
   });
@@ -2630,7 +2636,7 @@ const startSkipPromptAutoHide = () => {
     skipPromptAutoHideActive = false;
     skipPromptAutoHidden = true;
     renderNativePlaybackPrompts();
-  }, prefersReducedMotion ? 1 : 10000);
+  }, prefersReducedMotion ? 1 : skipVisibleMs);
 };
 
 const syncSkipPromptPlacement = showSkip => {
@@ -2702,6 +2708,12 @@ const renderNativePlaybackPrompts = () => {
   nextEpisodeAction.textContent = state.nextEpisodeActionLabel || "Play";
   nextEpisodeExitLabel.textContent = state.nextEpisodeExitLabel || "";
   nextEpisodeExit.hidden = !state.nextEpisodeExitLabel;
+  const countdownTotal = Number(state.nextEpisodeCountdownTotal) || 0;
+  const countdownRemaining = Math.max(0, Number(state.nextEpisodeCountdownRemaining) || 0);
+  nextEpisodeCard.classList.toggle("counting-down", countdownTotal > 0);
+  nextEpisodeProgressFill.style.width = countdownTotal > 0
+    ? `${Math.min(100, ((countdownTotal - countdownRemaining) / countdownTotal) * 100)}%`
+    : "0%";
   nextEpisodeCard.setAttribute("aria-hidden", showNextEpisode ? "false" : "true");
   nextEpisodeCard.classList.toggle("visible", showNextEpisode);
   nextEpisodeCard.classList.toggle("playable", Boolean(state.nextEpisodePlayable));
@@ -3668,7 +3680,8 @@ const checkNextEpisodeCardClickType = (event) => {
       send("dismissNextEpisode", 0);
     }
   } else if (event && event.button == 0 && state.nextEpisodeExitLabel && event.target.closest("#nextEpisodeExit")) {
-    send("exitStillWatching", 0);
+    // Cancel during the auto-advance countdown, Exit during still-watching.
+    send(Number(state.nextEpisodeCountdownTotal) > 0 ? "dismissNextEpisode" : "exitStillWatching", 0);
   } else if (event && event.button == 0 && state.nextEpisodePlayable) {
     send("playNextEpisode", 0);
   }

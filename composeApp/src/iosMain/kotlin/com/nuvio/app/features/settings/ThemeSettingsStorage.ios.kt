@@ -128,6 +128,10 @@ actual object ThemeSettingsStorage {
     }
 
     // App font picker and skip button duration are desktop-only.
+    actual fun loadNextEpisodeCountdownSeconds(): Int? = null
+
+    actual fun saveNextEpisodeCountdownSeconds(seconds: Int) = Unit
+
     actual fun loadSkipButtonSeconds(): Int? = null
 
     actual fun saveSkipButtonSeconds(seconds: Int) = Unit

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -574,6 +575,8 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
             ))
     if (!isCurrentRequest()) return
     nextEpisodeAutoPlayAutomatic = automatic
+    val countdownSeconds = if (automatic) ThemeSettingsRepository.nextEpisodeCountdownSeconds.value else 0
+    nextEpisodeAutoPlayCountdownTotal = countdownSeconds
 
     scope.launchPlayerNextEpisodeAutoPlay(
         previousJob = nextEpisodeAutoPlayJob,
@@ -613,6 +616,9 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         onNextEpisodeCardVisibleChanged = {
             if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
         },
+        countdownSeconds = countdownSeconds,
+        // Pausing holds the timer; a finished video counts as running so the countdown still completes.
+        isPaused = { !playbackSnapshot.isPlaying && !playbackSnapshot.isEnded },
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }

@@ -32,9 +32,10 @@ object PlayerNextEpisodeRules {
         thresholdMode: NextEpisodeThresholdMode,
         thresholdPercent: Float,
         thresholdMinutesBeforeEnd: Float,
+        countdownSeconds: Int = 0,
     ): Boolean {
         if (isShortPlaceholderDuration(durationMs)) return false
-        val outroSegments = skipIntervals.filter { it.type in OUTRO_SEGMENT_TYPES }
+        val outroSegments = skipIntervals.filter { it.type in OUTRO_SEGMENT_TYPES && it.provider != TAIL_OUTRO_PROVIDER }
 
         if (outroSegments.isNotEmpty()) {
             if (durationMs <= 0L) return false
@@ -43,6 +44,16 @@ object PlayerNextEpisodeRules {
             // next-episode card never appears over a post-credits scene.
             val latestOutro = outroSegments.maxByOrNull { it.endTime }
             val postCreditsScene = latestOutro?.findFollowingPostCreditsScene(skipIntervals, durationMs)
+
+            // Stinger rule: more than STINGER_TAIL_MS of video after the credits/outro (a stinger or
+            // extra scene) holds the card until the last countdown, so it never cuts the tail off.
+            val baseMs = postCreditsScene?.takeIf { it.provider != "heuristic" }
+                ?.let { (it.endTime * 1_000.0).toLong() }
+                ?: (outroSegments.maxOf { it.endTime } * 1_000.0).toLong()
+            if (durationMs - baseMs > STINGER_TAIL_MS) {
+                val countdownMs = countdownSeconds.coerceAtLeast(0) * 1_000L
+                return positionMs >= durationMs - maxOf(countdownMs, MIN_STINGER_HOLD_MS)
+            }
 
             if (postCreditsScene != null) {
                 val sceneEndMs = (postCreditsScene.endTime * 1_000.0).toLong()
@@ -135,6 +146,9 @@ object PlayerNextEpisodeRules {
         if (m1 != m2) return m1.compareTo(m2)
         return d1.compareTo(d2)
     }
+
+    const val STINGER_TAIL_MS = 35_000L
+    private const val MIN_STINGER_HOLD_MS = 10_000L
 
     val OUTRO_SEGMENT_TYPES = setOf("outro", "ed", "mixed-ed")
 
