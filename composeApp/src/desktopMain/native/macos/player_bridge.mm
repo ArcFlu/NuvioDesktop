@@ -1106,6 +1106,13 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     WKWebView *_webView;
     PlayerScriptHandler *_scriptHandler;
     mpv_handle *_mpv;
+    // Seek-bar preview: a second headless mpv, only touched on _thumbQueue.
+    dispatch_queue_t _thumbQueue;
+    mpv_handle *_thumbMpv;
+    NSString *_thumbUrl;
+    NSString *_thumbHeaders;
+    int _thumbToken;
+    BOOL _thumbLoaded;
     NSTimer *_timer;
     NSTimer *_resizeSettleTimer;
     NSTimer *_fullscreenTransitionTimer;
@@ -1232,6 +1239,10 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _scriptHandler.player = self;
     WKUserContentController *contentController = [WKUserContentController new];
     [contentController addScriptMessageHandler:_scriptHandler name:@"player"];
+    [contentController addUserScript:[[WKUserScript alloc]
+        initWithSource:@"window.nuvioSeekThumbSupported = true;"
+         injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+      forMainFrameOnly:YES]];
 
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     configuration.userContentController = contentController;
@@ -1809,7 +1820,9 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         }
         NSString *headers = [escaped componentsJoinedByString:@","];
         setMpvOptionString(_mpv, "http-header-fields", headers.UTF8String);
+        _thumbHeaders = headers;
     }
+    _thumbUrl = sourceUrl;
     // ClearKey keys for FFmpeg's DASH/MP4/HLS demuxers (see clearKeyLavfOptions). Never logged.
     if (lavfOptions.length > 0) {
         setMpvOptionString(_mpv, "demuxer-lavf-o", lavfOptions.UTF8String);
@@ -2153,6 +2166,145 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     }];
 }
 
+#pragma mark - Seek bar thumbnails
+
+// Waits for `wanted` on the preview mpv. NO when superseded, the file ended or it timed out.
+- (BOOL)thumbWaitFor:(mpv_event_id)wanted token:(int)token timeout:(double)seconds {
+    NSTimeInterval deadline = NSDate.timeIntervalSinceReferenceDate + seconds;
+    while (NSDate.timeIntervalSinceReferenceDate < deadline) {
+        if (__atomic_load_n(&_thumbToken, __ATOMIC_SEQ_CST) != token) return NO;
+        mpv_event *event = mpv_wait_event(_thumbMpv, 0.05);
+        if (event->event_id == wanted) return YES;
+        if (event->event_id == MPV_EVENT_END_FILE || event->event_id == MPV_EVENT_SHUTDOWN) return NO;
+    }
+    return NO;
+}
+
+- (BOOL)openThumbMpv {
+    mpv_handle *handle = mpv_create();
+    if (!handle) return NO;
+    static const char *options[][2] = {
+        {"config", "no"}, {"terminal", "no"}, {"idle", "no"}, {"vo", "null"}, {"ao", "null"},
+        {"aid", "no"}, {"sid", "no"}, {"pause", "yes"}, {"keep-open", "yes"}, {"ytdl", "no"},
+        {"load-scripts", "no"}, {"input-default-bindings", "no"}, {"audio-display", "no"},
+        {"hr-seek", "no"}, {"hwdec", "no"}, {"vd-lavc-threads", "2"}, {"vd-lavc-skiploopfilter", "all"},
+        {"vd-lavc-fast", "yes"}, {"demuxer-max-bytes", "16MiB"}, {"demuxer-max-back-bytes", "0"},
+        {"network-timeout", "15"}, {"vf", "scale=320:-2"},
+    };
+    for (auto &option : options) mpv_set_option_string(handle, option[0], option[1]);
+    if (_thumbHeaders.length > 0) mpv_set_option_string(handle, "http-header-fields", _thumbHeaders.UTF8String);
+    if (mpv_initialize(handle) < 0) {
+        mpv_terminate_destroy(handle);
+        return NO;
+    }
+    _thumbMpv = handle;
+    _thumbLoaded = NO;
+    const char *load[] = {"loadfile", _thumbUrl.UTF8String, NULL};
+    if (mpv_command(handle, load) < 0) {
+        _thumbMpv = NULL;
+        mpv_terminate_destroy(handle);
+        return NO;
+    }
+    return YES;
+}
+
+- (void)requestSeekThumbnail:(long long)positionMs {
+    if (_thumbUrl.length == 0) return;
+    if (!_thumbQueue) {
+        _thumbQueue = dispatch_queue_create_with_target(
+            "com.nuvio.desktop.seek-thumbs", DISPATCH_QUEUE_SERIAL,
+            dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    }
+    int token = __atomic_add_fetch(&_thumbToken, 1, __ATOMIC_SEQ_CST);
+    dispatch_async(_thumbQueue, ^{
+        if (self->_thumbUrl.length == 0 || __atomic_load_n(&self->_thumbToken, __ATOMIC_SEQ_CST) != token) return;
+        if (!self->_thumbMpv && ![self openThumbMpv]) return;
+        mpv_handle *handle = self->_thumbMpv;
+        if (!self->_thumbLoaded) {
+            // Superseded waits keep the instance and its load; a real failure drops it so the next hover retries.
+            if (![self thumbWaitFor:MPV_EVENT_FILE_LOADED token:token timeout:20.0]) {
+                if (__atomic_load_n(&self->_thumbToken, __ATOMIC_SEQ_CST) == token) {
+                    self->_thumbMpv = NULL;
+                    mpv_terminate_destroy(handle);
+                }
+                return;
+            }
+            self->_thumbLoaded = YES;
+        }
+        while (mpv_wait_event(handle, 0)->event_id != MPV_EVENT_NONE) {}
+        char position[32];
+        snprintf(position, sizeof(position), "%.3f", (double)positionMs / 1000.0);
+        const char *seek[] = {"seek", position, "absolute", NULL};
+        if (mpv_command(handle, seek) < 0 || ![self thumbWaitFor:MPV_EVENT_PLAYBACK_RESTART token:token timeout:10.0]) return;
+
+        mpv_node values[2];
+        values[0].format = MPV_FORMAT_STRING;
+        values[0].u.string = (char *)"screenshot-raw";
+        values[1].format = MPV_FORMAT_STRING;
+        values[1].u.string = (char *)"video";
+        mpv_node_list list = {2, values, NULL};
+        mpv_node command;
+        command.format = MPV_FORMAT_NODE_ARRAY;
+        command.u.list = &list;
+        mpv_node result;
+        if (mpv_command_node(handle, &command, &result) < 0) return;
+        NSString *dataUrl = nil;
+        if (result.format == MPV_FORMAT_NODE_MAP) {
+            int width = 0, height = 0, stride = 0;
+            const uint8_t *pixels = NULL;
+            size_t size = 0;
+            for (int i = 0; i < result.u.list->num; i++) {
+                const char *key = result.u.list->keys[i];
+                mpv_node *item = &result.u.list->values[i];
+                if (!strcmp(key, "w") && item->format == MPV_FORMAT_INT64) width = (int)item->u.int64;
+                else if (!strcmp(key, "h") && item->format == MPV_FORMAT_INT64) height = (int)item->u.int64;
+                else if (!strcmp(key, "stride") && item->format == MPV_FORMAT_INT64) stride = (int)item->u.int64;
+                else if (!strcmp(key, "data") && item->format == MPV_FORMAT_BYTE_ARRAY) {
+                    pixels = (const uint8_t *)item->u.ba->data;
+                    size = item->u.ba->size;
+                }
+            }
+            if (width > 0 && height > 0 && stride >= width * 4 && pixels && size >= (size_t)stride * height) {
+                // mpv returns BGR0; wrap it as little-endian XRGB.
+                CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+                CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, pixels, (size_t)stride * height, NULL);
+                CGImageRef image = CGImageCreate(width, height, 8, 32, stride, space,
+                    kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst, provider, NULL, false, kCGRenderingIntentDefault);
+                if (image) {
+                    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:image];
+                    NSData *jpeg = [rep representationUsingType:NSBitmapImageFileTypeJPEG
+                                                     properties:@{NSImageCompressionFactor: @0.7}];
+                    if (jpeg) dataUrl = [@"data:image/jpeg;base64," stringByAppendingString:[jpeg base64EncodedStringWithOptions:0]];
+                    CGImageRelease(image);
+                }
+                CGDataProviderRelease(provider);
+                CGColorSpaceRelease(space);
+            }
+        }
+        mpv_free_node_contents(&result);
+        if (!dataUrl || __atomic_load_n(&self->_thumbToken, __ATOMIC_SEQ_CST) != token) return;
+        NSString *script = [NSString stringWithFormat:@"window.nuvioSeekThumb && window.nuvioSeekThumb(%lld, %@);",
+                            positionMs, javaScriptStringLiteral(dataUrl)];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self->_webView evaluateJavaScript:script completionHandler:nil];
+        });
+    });
+}
+
+- (void)shutdownSeekThumbnails {
+    __atomic_add_fetch(&_thumbToken, 1, __ATOMIC_SEQ_CST);
+    _thumbUrl = nil;
+    if (_thumbQueue) {
+        dispatch_sync(_thumbQueue, ^{
+            if (self->_thumbMpv) {
+                mpv_terminate_destroy(self->_thumbMpv);
+                self->_thumbMpv = NULL;
+            }
+        });
+        _thumbQueue = nil;
+    }
+}
+
 - (void)shutdown {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_timer invalidate];
@@ -2171,6 +2323,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     [self deactivateRemoteCommands];
     _controlsWebReady = NO;
     _pendingControlsJson = nil;
+    [self shutdownSeekThumbnails];
     if (_mpvEventQueue) {
         dispatch_sync(_mpvEventQueue, ^{});
     }
@@ -3002,6 +3155,10 @@ static void nuvioMpvWakeup(void *ctx) {
         _controlsWebReady = YES;
         [self flushPendingControlsJsonIfReady];
         [self syncControls];
+        return;
+    }
+    if ([type isEqualToString:@"thumbRequest"] && value) {
+        [self requestSeekThumbnail:(long long)llround(value.doubleValue)];
         return;
     }
     if ([type isEqualToString:@"selectSubtitleTrack"] && value) {
