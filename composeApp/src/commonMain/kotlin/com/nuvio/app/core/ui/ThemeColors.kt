@@ -14,6 +14,12 @@ data class ThemeColorPalette(
     val background: Color = Color(0xFF0D0D0D),
     val backgroundElevated: Color = Color(0xFF1A1A1A),
     val backgroundCard: Color = Color(0xFF242424),
+    val isLight: Boolean = false,
+    val textPrimary: Color = Color(0xFFF5F7F8),
+    val textSecondary: Color = Color(0xFFB8BEC5),
+    val textMuted: Color = Color(0xFF969CA3),
+    val border: Color = Color(0xFF252A2A),
+    val borderStrong: Color = Color(0xFF3A4040),
 )
 
 internal fun dominantBackdropBlendColor(dominantColor: Color, backgroundColor: Color): Color {
@@ -183,6 +189,62 @@ object ThemeColors {
         backgroundCard = Color(0xFF222222),
     )
 
+    val Muji = ThemeColorPalette(
+        secondary = Color(0xFF8FA68A),
+        secondaryVariant = Color(0xFFC08F73),
+        nativeAccentHex = "#8FA68A",
+        onSecondary = Color(0xFF3A3834),
+        onSecondaryVariant = Color(0xFF3A3834),
+        focusRing = Color(0xFFC08F73),
+        focusBackground = Color(0xFFDDE3D3),
+        background = Color(0xFFF4F0E8),
+        backgroundElevated = Color(0xFFEAE4D8),
+        backgroundCard = Color(0xFFE2DBCB),
+        isLight = true,
+        textPrimary = Color(0xFF3A3834),
+        textSecondary = Color(0xFF8A857B),
+        textMuted = Color(0xFFA39E94),
+        border = Color(0xFFD6CFC0),
+        borderStrong = Color(0xFFBDB5A4),
+    )
+
+    val Acnh = ThemeColorPalette(
+        secondary = Color(0xFF6DBE6A),
+        secondaryVariant = Color(0xFF8CCBEB),
+        nativeAccentHex = "#6DBE6A",
+        onSecondary = Color(0xFF3F2F22),
+        onSecondaryVariant = Color(0xFF3F2F22),
+        focusRing = Color(0xFFA67C52),
+        focusBackground = Color(0xFFDDEFC9),
+        background = Color(0xFFFBF4DC),
+        backgroundElevated = Color(0xFFF3E9C6),
+        backgroundCard = Color(0xFFECDFB4),
+        isLight = true,
+        textPrimary = Color(0xFF5B4636),
+        textSecondary = Color(0xFF86694F),
+        textMuted = Color(0xFFA68C72),
+        border = Color(0xFFE0D2A4),
+        borderStrong = Color(0xFFA67C52),
+    )
+
+    val DarkForest = ThemeColorPalette(
+        secondary = Color(0xFF9DB496),
+        secondaryVariant = Color(0xFFC9A27E),
+        nativeAccentHex = "#9DB496",
+        onSecondary = Color(0xFF23211E),
+        onSecondaryVariant = Color(0xFF23211E),
+        focusRing = Color(0xFFC9A27E),
+        focusBackground = Color(0xFF3A4237),
+        background = Color(0xFF23211E),
+        backgroundElevated = Color(0xFF2E2B27),
+        backgroundCard = Color(0xFF38342F),
+        textPrimary = Color(0xFFEFE8D8),
+        textSecondary = Color(0xFFB8B09F),
+        textMuted = Color(0xFF8A857B),
+        border = Color(0xFF433F38),
+        borderStrong = Color(0xFF5A554C),
+    )
+
     fun getColorPalette(
         theme: AppTheme,
         customColors: CustomThemeColors = CustomThemeColors.Default,
@@ -200,5 +262,8 @@ object ThemeColors {
         AppTheme.AMBER -> Amber
         AppTheme.ROSE -> Rose
         AppTheme.WHITE -> White
+        AppTheme.MUJI -> Muji
+        AppTheme.ACNH -> Acnh
+        AppTheme.DARK_FOREST -> DarkForest
     }
 }

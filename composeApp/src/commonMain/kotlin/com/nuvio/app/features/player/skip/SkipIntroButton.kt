@@ -31,8 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -83,6 +85,8 @@ fun SkipIntroButton(
     }
     val shouldShow = canSkip && (!dismissed || controlsVisible)
 
+    // Visible time before auto-hide; was a fixed 10 s, now the "Skip button duration" setting (5/10/15 s).
+    val skipButtonSeconds by ThemeSettingsRepository.skipButtonSeconds.collectAsState()
     var autoHidden by remember { mutableStateOf(false) }
     var manuallyDismissed by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
@@ -107,13 +111,13 @@ fun SkipIntroButton(
         }
     }
 
-    LaunchedEffect(shouldShow, autoHidden, controlsVisible) {
+    LaunchedEffect(shouldShow, autoHidden, controlsVisible, skipButtonSeconds) {
         if (shouldShow && !autoHidden && !controlsVisible) {
             withContext(FixedMotionDurationScale) {
                 progress.animateTo(
                     1f,
                     animationSpec = tween(
-                        durationMillis = ((1f - progress.value) * 10000).toInt().coerceAtLeast(1),
+                        durationMillis = ((1f - progress.value) * skipButtonSeconds * 1000).toInt().coerceAtLeast(1),
                         easing = LinearEasing,
                     ),
                 )

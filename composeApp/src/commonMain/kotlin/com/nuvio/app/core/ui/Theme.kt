@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
@@ -46,23 +47,46 @@ val MaterialTheme.appTheme: AppTheme
 private fun contentColorFor(background: Color): Color =
     if (background.luminance() > 0.5f) Color(0xFF111111) else Color(0xFFF5F7F8)
 
-private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false) = darkColorScheme(
-    primary = palette.secondary,
-    onPrimary = palette.onSecondary,
-    primaryContainer = palette.focusBackground,
-    onPrimaryContainer = contentColorFor(palette.focusBackground),
-    secondary = palette.secondaryVariant,
-    onSecondary = palette.onSecondaryVariant,
-    background = if (amoled) Color.Black else palette.background,
-    onBackground = Color(0xFFF5F7F8),
-    surface = palette.backgroundElevated,
-    onSurface = Color(0xFFF5F7F8),
-    surfaceVariant = palette.backgroundCard,
-    onSurfaceVariant = Color(0xFF969CA3),
-    outline = Color(0xFF252A2A),
-    error = Color(0xFFE36A8A),
-    onError = Color(0xFFFCE5EC),
-)
+private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false): androidx.compose.material3.ColorScheme {
+    val background = if (amoled) Color.Black else palette.background
+    return if (palette.isLight) {
+        lightColorScheme(
+            primary = palette.secondary,
+            onPrimary = palette.onSecondary,
+            primaryContainer = palette.focusBackground,
+            onPrimaryContainer = palette.textPrimary,
+            secondary = palette.secondaryVariant,
+            onSecondary = palette.onSecondaryVariant,
+            background = background,
+            onBackground = palette.textPrimary,
+            surface = palette.backgroundElevated,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.backgroundCard,
+            onSurfaceVariant = palette.textMuted,
+            outline = palette.border,
+            error = Color(0xFFB3466A),
+            onError = Color(0xFFFFFFFF),
+        )
+    } else {
+        darkColorScheme(
+            primary = palette.secondary,
+            onPrimary = palette.onSecondary,
+            primaryContainer = palette.focusBackground,
+            onPrimaryContainer = contentColorFor(palette.focusBackground),
+            secondary = palette.secondaryVariant,
+            onSecondary = palette.onSecondaryVariant,
+            background = background,
+            onBackground = palette.textPrimary,
+            surface = palette.backgroundElevated,
+            onSurface = palette.textPrimary,
+            surfaceVariant = palette.backgroundCard,
+            onSurfaceVariant = palette.textMuted,
+            outline = palette.border,
+            error = Color(0xFFE36A8A),
+            onError = Color(0xFFFCE5EC),
+        )
+    }
+}
 
 private val JetBrainsSans: FontFamily
     @Composable
@@ -72,55 +96,54 @@ private val JetBrainsSans: FontFamily
         Font(Res.font.jetbrains_sans_regular, FontWeight.Normal, FontStyle.Normal),
     )
 
-private val NuvioTypography: Typography
-    @Composable
-    get() = Typography(
+private fun nuvioTypography(family: FontFamily): Typography =
+    Typography(
         displayLarge = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.pageDisplay,
             lineHeight = NuvioTokens.LineHeight.pageDisplay,
             fontWeight = FontWeight.Bold,
             letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
         ),
         headlineLarge = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.headline,
             lineHeight = NuvioTokens.LineHeight.headline,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = NuvioTokens.LetterSpacing.headline,
         ),
         titleLarge = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.materialTitleLarge,
             fontWeight = FontWeight.SemiBold,
         ),
         titleMedium = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyLg,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.SemiBold,
         ),
         bodyLarge = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyApp,
             lineHeight = NuvioTokens.LineHeight.bodyApp,
             fontWeight = FontWeight.Normal,
         ),
         bodyMedium = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.Normal,
         ),
         labelLarge = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodySm,
             fontWeight = FontWeight.SemiBold,
         ),
         labelMedium = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.labelSm,
             lineHeight = NuvioTokens.LineHeight.labelXs,
             fontWeight = FontWeight.SemiBold,
@@ -128,65 +151,64 @@ private val NuvioTypography: Typography
         ),
     )
 
-private val NuvioTypeTokens: NuvioTypeScale
-    @Composable
-    get() = NuvioTypeScale(
+private fun nuvioTypeTokens(family: FontFamily): NuvioTypeScale =
+    NuvioTypeScale(
         labelXs = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.labelXs,
             lineHeight = NuvioTokens.LineHeight.labelXs,
             fontWeight = FontWeight.SemiBold,
         ),
         labelSm = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.labelSm,
             lineHeight = NuvioTokens.LineHeight.labelSm,
             fontWeight = FontWeight.SemiBold,
         ),
         bodySm = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodySm,
             lineHeight = NuvioTokens.LineHeight.bodySm,
             fontWeight = FontWeight.Normal,
         ),
         bodyMd = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.Normal,
         ),
         bodyLg = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.bodyLg,
             lineHeight = NuvioTokens.LineHeight.bodyLg,
             fontWeight = FontWeight.Normal,
         ),
         titleSm = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.titleSm,
             fontWeight = FontWeight.SemiBold,
         ),
         titleMd = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.titleMd,
             lineHeight = NuvioTokens.LineHeight.titleMd,
             fontWeight = FontWeight.SemiBold,
         ),
         titleLg = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.titleLg,
             lineHeight = NuvioTokens.LineHeight.titleLg,
             fontWeight = FontWeight.SemiBold,
         ),
         displaySm = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.displaySm,
             lineHeight = NuvioTokens.LineHeight.displaySm,
             fontWeight = FontWeight.Bold,
         ),
         displayMd = TextStyle(
-            fontFamily = JetBrainsSans,
+            fontFamily = family,
             fontSize = NuvioTokens.Type.displayMd,
             lineHeight = NuvioTokens.LineHeight.displayMd,
             fontWeight = FontWeight.Bold,
@@ -217,6 +239,7 @@ internal fun desktopUiScaleForWindow(widthDp: Float, heightDp: Float): Float {
 fun NuvioTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     appTheme: AppTheme = AppTheme.WHITE,
+    appFont: AppFont = AppFont.DEFAULT,
     amoled: Boolean = false,
     desktopUiScale: Float = NuvioDesktopMinUiScale,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
@@ -226,6 +249,7 @@ fun NuvioTheme(
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
     val colorScheme = buildColorScheme(palette, amoled = amoled)
+    val family = rememberAppFontFamily(appFont, JetBrainsSans)
     val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
 
     val density = LocalDensity.current
@@ -241,14 +265,14 @@ fun NuvioTheme(
             fontScale = if (isDesktop) NuvioDesktopFontScale else 1f,
         ),
         LocalNuvioThemeTokens provides tokens,
-        LocalNuvioTypeScale provides NuvioTypeTokens,
+        LocalNuvioTypeScale provides nuvioTypeTokens(family),
         LocalRippleConfiguration provides NuvioRippleConfiguration,
         LocalAppTheme provides appTheme,
         LocalThemePalette provides palette,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = NuvioTypography,
+            typography = nuvioTypography(family),
         ) {
             SkeletonAnimationProvider(content = content)
         }

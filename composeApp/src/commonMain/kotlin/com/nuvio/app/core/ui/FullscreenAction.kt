@@ -57,27 +57,29 @@ internal fun FullscreenActionButton(
         },
     )
 
-    Box(
-        modifier = modifier
-            .size(buttonSize)
-            .nuvioFocusBorder(CircleShape)
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = ::toggleFullscreenAction,
+    HoverTooltip(label = label, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(buttonSize)
+                .nuvioFocusBorder(CircleShape)
+                .clip(CircleShape)
+                .background(containerColor)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = ::toggleFullscreenAction,
+                )
+                .semantics {
+                    contentDescription = label
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            PlayerFullscreenIcon(
+                isExit = isActive,
+                tint = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
+                modifier = Modifier.size(iconSize),
             )
-            .semantics {
-                contentDescription = label
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        PlayerFullscreenIcon(
-            isExit = isActive,
-            tint = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
-            modifier = Modifier.size(iconSize),
-        )
+        }
     }
 }
 

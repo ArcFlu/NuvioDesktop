@@ -56,6 +56,7 @@ import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.HoverTooltip
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -177,6 +178,7 @@ internal fun PlayerControlActions(
                                 longClick()
                             }
                         },
+                        tooltip = action.tooltip,
                     )
                 }
                 if (hasOverflow) {
@@ -225,25 +227,28 @@ private fun PlayerAction(
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
     onLongClick: (() -> Unit)? = null,
+    tooltip: String? = null,
 ) {
-    if (onLongClick != null) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            PlayerActionIcon(description, icon, painter, iconSize, tint)
+    HoverTooltip(label = tooltip ?: description) {
+        if (onLongClick != null) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayerActionIcon(description, icon, painter, iconSize, tint)
+            }
+        } else {
+            IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+                PlayerActionIcon(description, icon, painter, iconSize, tint)
+            }
         }
-        return
-    }
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        PlayerActionIcon(description, icon, painter, iconSize, tint)
     }
 }
 
@@ -285,16 +290,19 @@ internal fun playerControlActions(
             PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
                 icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
+                tooltip = stringResource(Res.string.player_tooltip_next_episode),
             )
         },
         PlayerControlAction(
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
             painter = appIconPainter(AppIconResource.PlayerSubtitles),
             onLongClick = onSubtitleLongClick,
+            tooltip = stringResource(Res.string.player_tooltip_subtitles),
         ),
         PlayerControlAction(
             stringResource(Res.string.compose_player_audio), onAudioClick,
             painter = appIconPainter(AppIconResource.PlayerAudioFilled),
+            tooltip = stringResource(Res.string.player_tooltip_audio),
         ),
         onChaptersClick?.let {
             PlayerControlAction(
@@ -317,6 +325,7 @@ internal fun playerControlActions(
         PlayerControlAction(
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
             onSpeedClick, icon = Icons.Rounded.Speed,
+            tooltip = stringResource(Res.string.player_tooltip_speed),
         ),
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
@@ -353,4 +362,5 @@ internal data class PlayerControlAction(
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
     val onLongClick: (() -> Unit)? = null,
+    val tooltip: String? = null,
 )
