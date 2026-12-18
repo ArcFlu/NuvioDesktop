@@ -42,7 +42,7 @@ fun Modifier.nuvioCardDepth(
         return if (fallbackBorderAlpha > 0f) {
             border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = fallbackBorderAlpha),
+                color = themeWhite(fallbackBorderAlpha),
                 shape = shape,
             )
         } else {
