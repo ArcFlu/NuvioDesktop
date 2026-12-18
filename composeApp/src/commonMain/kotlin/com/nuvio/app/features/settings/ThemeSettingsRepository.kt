@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.AppFont
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+val SKIP_BUTTON_SECONDS_OPTIONS = listOf(5, 10, 15)
+const val DEFAULT_SKIP_BUTTON_SECONDS = 5
+
 object ThemeSettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _selectedThemePreference = MutableStateFlow<AppTheme?>(null)
@@ -28,6 +32,12 @@ object ThemeSettingsRepository {
     val customThemePreference: StateFlow<CustomThemeColors> = _customThemePreference.asStateFlow()
     private val _customThemeColors = MutableStateFlow(CustomThemeColors.solid(CustomThemeColors.Default.second))
     val customThemeColors: StateFlow<CustomThemeColors> = _customThemeColors.asStateFlow()
+
+    private val _appFont = MutableStateFlow(AppFont.DEFAULT)
+    val appFont: StateFlow<AppFont> = _appFont.asStateFlow()
+
+    private val _skipButtonSeconds = MutableStateFlow(DEFAULT_SKIP_BUTTON_SECONDS)
+    val skipButtonSeconds: StateFlow<Int> = _skipButtonSeconds.asStateFlow()
 
     private val _amoledEnabled = MutableStateFlow(false)
     val amoledEnabled: StateFlow<Boolean> = _amoledEnabled.asStateFlow()
@@ -66,6 +76,8 @@ object ThemeSettingsRepository {
         _selectedTheme.value = AppTheme.WHITE
         _customThemePreference.value = CustomThemeColors.Default
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
+        _appFont.value = AppFont.DEFAULT
+        _skipButtonSeconds.value = DEFAULT_SKIP_BUTTON_SECONDS
         _amoledEnabled.value = false
         _liquidGlassNativeTabBarEnabled.value = false
         _desktopNavigationLayout.value = DesktopNavigationLayout.Default
@@ -87,6 +99,9 @@ object ThemeSettingsRepository {
         hasLoaded = true
         applyProfileTheme(ProfileRepository.activeProfileId)
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
+        _appFont.value = AppFont.fromName(ThemeSettingsStorage.loadAppFont())
+        _skipButtonSeconds.value = ThemeSettingsStorage.loadSkipButtonSeconds()
+            ?.takeIf { it in SKIP_BUTTON_SECONDS_OPTIONS } ?: DEFAULT_SKIP_BUTTON_SECONDS
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: false
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)
@@ -119,6 +134,20 @@ object ThemeSettingsRepository {
         _customThemePreference.value = selectedColors
         _selectedThemePreference.value = AppTheme.CUSTOM
         applyEffectiveTheme()
+    }
+
+    fun setSkipButtonSeconds(seconds: Int) {
+        ensureLoaded()
+        if (seconds !in SKIP_BUTTON_SECONDS_OPTIONS || _skipButtonSeconds.value == seconds) return
+        _skipButtonSeconds.value = seconds
+        ThemeSettingsStorage.saveSkipButtonSeconds(seconds)
+    }
+
+    fun setAppFont(font: AppFont) {
+        ensureLoaded()
+        if (_appFont.value == font) return
+        _appFont.value = font
+        ThemeSettingsStorage.saveAppFont(font.name)
     }
 
     fun setAmoled(enabled: Boolean) {
