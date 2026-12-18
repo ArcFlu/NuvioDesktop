@@ -72,7 +72,7 @@ internal fun DesktopNavigationBar(
         label = "desktop_nav_labels",
     )
     val surfaceColorState = animateColorAsState(
-        targetValue = if (isFrosted) Color(0xFF1C1C1E).copy(alpha = 0.30f) else Color(0xFF0F0F11).copy(alpha = 0.20f),
+        targetValue = if (isFrosted) themeChrome(Color(0xFF1C1C1E)).copy(alpha = 0.30f) else themeChrome(Color(0xFF0F0F11)).copy(alpha = 0.20f),
         animationSpec = tween(320, easing = FastOutSlowInEasing),
         label = "desktop_nav_surface",
     )

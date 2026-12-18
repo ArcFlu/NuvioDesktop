@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.themeChrome
+import com.nuvio.app.core.ui.themeWhite
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -354,9 +356,9 @@ internal fun TabletFloatingTopBar(
 
     val surfaceColor by animateColorAsState(
         targetValue = if (isFrosted) {
-            Color(0xFF1C1C1E).copy(alpha = 0.30f)
+            themeChrome(Color(0xFF1C1C1E)).copy(alpha = 0.30f)
         } else {
-            Color(0xFF0F0F11).copy(alpha = 0.20f)
+            themeChrome(Color(0xFF0F0F11)).copy(alpha = 0.20f)
         },
         animationSpec = tween(
             durationMillis = 320,
@@ -538,7 +540,7 @@ internal fun TabletFloatingTopBar(
                                 tint = if (selectedTab == AppScreenTab.Home) {
                                     tokens.colors.textPrimary
                                 } else {
-                                    Color.White.copy(alpha = 0.70f)
+                                    themeWhite(0.70f)
                                 },
                             )
                         },
@@ -561,7 +563,7 @@ internal fun TabletFloatingTopBar(
                                 tint = if (selectedTab == AppScreenTab.Search) {
                                     tokens.colors.textPrimary
                                 } else {
-                                    Color.White.copy(alpha = 0.70f)
+                                    themeWhite(0.70f)
                                 },
                             )
                         },
@@ -584,7 +586,7 @@ internal fun TabletFloatingTopBar(
                                 tint = if (selectedTab == AppScreenTab.Library) {
                                     tokens.colors.textPrimary
                                 } else {
-                                    Color.White.copy(alpha = 0.70f)
+                                    themeWhite(0.70f)
                                 },
                             )
                         },
@@ -692,7 +694,7 @@ private fun TabletTopPillItem(
                     color = if (selected) {
                         tokens.colors.textPrimary
                     } else {
-                        Color.White.copy(alpha = 0.75f)
+                        themeWhite(0.75f)
                     },
                     maxLines = 1,
                     softWrap = false,
