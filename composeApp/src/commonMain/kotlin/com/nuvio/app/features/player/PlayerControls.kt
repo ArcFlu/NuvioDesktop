@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -182,6 +183,13 @@ internal fun PlayerControlsShell(
         return
     }
     val density = LocalDensity.current
+    // The whole bar (toolbar, center controls, timeline, actions) fades together on auto-hide.
+    val barAlpha by animateFloatAsState(
+        targetValue = if (showPlaybackControls) 1f else 0f,
+        animationSpec = tween(if (showPlaybackControls) 180 else 260),
+        label = "playerBarAlpha",
+    )
+    val barVisible = showPlaybackControls || barAlpha > 0.01f
     var timelineHeight by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
@@ -256,7 +264,7 @@ internal fun PlayerControlsShell(
                         ),
                 )
             } else {
-                if (showPlaybackControls) {
+                if (barVisible) {
                     PlayerToolbar(
                         isLocked = isLocked,
                         onLockToggle = onLockToggle,
@@ -265,6 +273,7 @@ internal fun PlayerControlsShell(
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
                         modifier = Modifier
+                            .graphicsLayer { alpha = barAlpha }
                             .align(Alignment.TopEnd)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                             .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
@@ -279,7 +288,7 @@ internal fun PlayerControlsShell(
                 )
             }
 
-            if (showPlaybackControls) {
+            if (barVisible) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
                 ) {
@@ -299,6 +308,7 @@ internal fun PlayerControlsShell(
                             onTogglePlayback()
                         },
                         modifier = Modifier
+                            .graphicsLayer { alpha = barAlpha }
                             .align(Alignment.Center)
                             .padding(bottom = centerBottomPadding),
                     )
@@ -328,9 +338,10 @@ internal fun PlayerControlsShell(
                         .padding(bottom = metrics.sliderBottomOffset),
                 )
             }
-            if (showPlaybackControls && !useLegacyLayout) {
+            if (barVisible && !useLegacyLayout) {
                 Column(
                     modifier = Modifier
+                        .graphicsLayer { alpha = barAlpha }
                         .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -574,7 +585,7 @@ internal fun PlayerHeaderIconButton(
                 .size(buttonSize)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.35f))
-                .clickable(onClick = onClick),
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -636,7 +647,7 @@ private fun SideControlButton(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
                 .padding(metrics.sideButtonPadding),
             contentAlignment = Alignment.Center,
         ) {
@@ -669,7 +680,7 @@ internal fun PlayPauseControlButton(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
                 .padding(metrics.playButtonPadding),
             contentAlignment = Alignment.Center,
         ) {
