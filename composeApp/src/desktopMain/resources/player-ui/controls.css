@@ -4031,3 +4031,35 @@ svg {
 .volume-button:hover::after, .volume-button:focus-visible::after,
 .action:hover::after, .action:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .action-pill { overflow: visible; }
+
+/* Seek bar hover preview card. */
+.seek-thumb {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--theme-surface-elevated);
+  border: 1px solid var(--theme-border-default);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  pointer-events: none;
+}
+.seek-thumb[hidden] { display: none; }
+.seek-thumb img {
+  display: none;
+  width: 192px;
+  max-height: 108px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.seek-thumb.has-frame img { display: block; }
+.seek-thumb span {
+  font-size: var(--meta);
+  line-height: 1.2;
+  color: var(--theme-text-primary);
+  font-variant-numeric: tabular-nums;
+}

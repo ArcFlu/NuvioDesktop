@@ -3732,6 +3732,62 @@ seek.addEventListener("change", () => {
   render();
 });
 
+// Seek bar hover preview. Frames come from the native bridge (macOS only);
+// elsewhere nuvioSeekThumbSupported is unset and the card never shows.
+const seekThumb = document.createElement("div");
+seekThumb.className = "seek-thumb";
+seekThumb.hidden = true;
+seekThumb.innerHTML = '<img alt=""><span></span>';
+seek.parentElement.appendChild(seekThumb);
+const seekThumbImage = seekThumb.querySelector("img");
+const seekThumbTime = seekThumb.querySelector("span");
+const seekThumbCache = new Map();
+const seekThumbBucketMs = 5000;
+let seekThumbTimer = 0;
+let seekThumbWantedMs = -1;
+
+const seekThumbKey = ms => Math.round(ms / seekThumbBucketMs);
+
+window.nuvioSeekThumb = (ms, src) => {
+  const key = seekThumbKey(ms);
+  seekThumbCache.delete(key);
+  seekThumbCache.set(key, src);
+  if (seekThumbCache.size > 24) seekThumbCache.delete(seekThumbCache.keys().next().value);
+  if (key === seekThumbKey(seekThumbWantedMs) && !seekThumb.hidden) {
+    seekThumbImage.src = src;
+    seekThumb.classList.add("has-frame");
+  }
+};
+
+const hideSeekThumb = () => {
+  window.clearTimeout(seekThumbTimer);
+  seekThumb.hidden = true;
+  seekThumbWantedMs = -1;
+};
+
+seek.addEventListener("pointermove", event => {
+  const durationMs = Number(state.durationMs) || 0;
+  if (!window.nuvioSeekThumbSupported || durationMs <= 0) return;
+  const rect = seek.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  const ms = Math.round(durationMs * ratio);
+  seekThumbWantedMs = ms;
+  const cached = seekThumbCache.get(seekThumbKey(ms));
+  seekThumb.hidden = false;
+  seekThumbTime.textContent = formatTime(ms);
+  seekThumb.classList.toggle("has-frame", Boolean(cached));
+  if (cached) seekThumbImage.src = cached;
+  const half = seekThumb.offsetWidth / 2;
+  const x = Math.max(half, Math.min(rect.width - half, event.clientX - rect.left));
+  seekThumb.style.left = `${x}px`;
+  seekThumb.style.top = `${seek.offsetTop - 10}px`;
+  window.clearTimeout(seekThumbTimer);
+  if (!cached) seekThumbTimer = window.setTimeout(() => send("thumbRequest", ms), 90);
+});
+seek.addEventListener("pointerleave", hideSeekThumb);
+seek.addEventListener("pointerdown", hideSeekThumb);
+
 volumeSlider.addEventListener("input", event => {
   if (event && !event.isTrusted) return;
   noteChromeActivity();
