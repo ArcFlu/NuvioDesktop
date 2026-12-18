@@ -24,18 +24,23 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.AppFont
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_black
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_description
+import nuvio.composeapp.generated.resources.settings_appearance_app_font
+import nuvio.composeapp.generated.resources.settings_appearance_app_font_default
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon
 import nuvio.composeapp.generated.resources.settings_appearance_app_language
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_restart_message
@@ -77,6 +82,8 @@ internal fun LazyListScope.appearanceSettingsContent(
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
         val layoutDirection = LocalLayoutDirection.current
         var showAppIconPicker by remember { mutableStateOf(false) }
+        var showFontSheet by remember { mutableStateOf(false) }
+        val appFont by ThemeSettingsRepository.appFont.collectAsStateWithLifecycle()
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_display),
             isTablet = isTablet,
@@ -109,6 +116,15 @@ internal fun LazyListScope.appearanceSettingsContent(
                         },
                     )
                 }
+                if (isDesktop) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_appearance_app_font),
+                        description = appFont.label ?: stringResource(Res.string.settings_appearance_app_font_default),
+                        isTablet = isTablet,
+                        onClick = { showFontSheet = true },
+                    )
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_appearance_app_language),
@@ -117,6 +133,14 @@ internal fun LazyListScope.appearanceSettingsContent(
                     onClick = { showLanguageSheet = true },
                 )
             }
+        }
+
+        if (showFontSheet) {
+            AppearanceFontBottomSheet(
+                selectedFont = appFont,
+                onFontSelected = ThemeSettingsRepository::setAppFont,
+                onDismiss = { showFontSheet = false },
+            )
         }
 
         if (showLanguageSheet) {
@@ -149,6 +173,54 @@ internal fun LazyListScope.appearanceSettingsContent(
                     showAppIconPicker = false
                 },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppearanceFontBottomSheet(
+    selectedFont: AppFont,
+    onFontSelected: (AppFont) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    NuvioModalBottomSheet(
+        onDismissRequest = {
+            coroutineScope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
+        },
+        sheetState = sheetState,
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            item {
+                Text(
+                    text = stringResource(Res.string.settings_appearance_app_font),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+            items(AppFont.entries) { font ->
+                NuvioBottomSheetActionRow(
+                    title = font.label ?: stringResource(Res.string.settings_appearance_app_font_default),
+                    selected = font == selectedFont,
+                    onClick = {
+                        onFontSelected(font)
+                        coroutineScope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
+                    },
+                    trailingContent = {
+                        if (font == selectedFont) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = stringResource(Res.string.cd_selected),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }

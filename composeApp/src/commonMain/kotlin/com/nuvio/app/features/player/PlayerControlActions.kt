@@ -53,6 +53,7 @@ import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.HoverTooltip
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -166,6 +167,7 @@ internal fun PlayerControlActions(
                         icon = action.icon,
                         painter = action.painter,
                         iconSize = action.iconSize,
+                        tooltip = action.tooltip,
                     )
                 }
                 if (hasOverflow) {
@@ -213,12 +215,15 @@ private fun PlayerAction(
     painter: Painter? = null,
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
+    tooltip: String? = null,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        if (painter != null) {
-            Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
-        } else if (icon != null) {
-            Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
+    HoverTooltip(label = tooltip ?: description) {
+        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+            if (painter != null) {
+                Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
+            } else if (icon != null) {
+                Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
+            }
         }
     }
 }
@@ -245,15 +250,18 @@ internal fun playerControlActions(
             PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
                 icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
+                tooltip = stringResource(Res.string.player_tooltip_next_episode),
             )
         },
         PlayerControlAction(
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
             painter = appIconPainter(AppIconResource.PlayerSubtitles),
+            tooltip = stringResource(Res.string.player_tooltip_subtitles),
         ),
         PlayerControlAction(
             stringResource(Res.string.compose_player_audio), onAudioClick,
             painter = appIconPainter(AppIconResource.PlayerAudioFilled),
+            tooltip = stringResource(Res.string.player_tooltip_audio),
         ),
         onChaptersClick?.let {
             PlayerControlAction(
@@ -276,6 +284,7 @@ internal fun playerControlActions(
         PlayerControlAction(
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
             onSpeedClick, icon = Icons.Rounded.Speed,
+            tooltip = stringResource(Res.string.player_tooltip_speed),
         ),
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
@@ -311,4 +320,5 @@ internal data class PlayerControlAction(
     val icon: ImageVector? = null,
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
+    val tooltip: String? = null,
 )

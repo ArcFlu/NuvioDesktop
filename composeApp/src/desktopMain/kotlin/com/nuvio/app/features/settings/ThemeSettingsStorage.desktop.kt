@@ -28,6 +28,8 @@ internal actual object ThemeSettingsStorage {
     private const val desktopNavigationLayoutKey = "desktop_navigation_layout"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
+    private const val appFontKey = "app_font"
+    private const val skipButtonSecondsKey = "skip_button_seconds"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
@@ -86,6 +88,19 @@ internal actual object ThemeSettingsStorage {
 
     actual fun applySelectedAppLanguage(languageCode: String) {
         Locale.setDefault(resolveDesktopAppLocale(languageCode, deviceLocale))
+    }
+
+    actual fun loadSkipButtonSeconds(): Int? =
+        store.getString(ProfileScopedKey.of(skipButtonSecondsKey))?.toIntOrNull()
+
+    actual fun saveSkipButtonSeconds(seconds: Int) {
+        store.putString(ProfileScopedKey.of(skipButtonSecondsKey), seconds.toString())
+    }
+
+    actual fun loadAppFont(): String? = store.getString(ProfileScopedKey.of(appFontKey))
+
+    actual fun saveAppFont(fontName: String) {
+        store.putString(ProfileScopedKey.of(appFontKey), fontName)
     }
 
     actual fun loadNavBarStyle(): String? =

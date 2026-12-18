@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,20 @@ internal fun PlaybackSkipSettings(
                     enabled = !settings.externalPlayerEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setSkipIntroEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val skipButtonSeconds by ThemeSettingsRepository.skipButtonSeconds.collectAsState()
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_skip_button_duration),
+                    description = stringResource(Res.string.settings_playback_skip_button_duration_value, skipButtonSeconds),
+                    enabled = settings.skipIntroEnabled && !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onClick = {
+                        val options = SKIP_BUTTON_SECONDS_OPTIONS
+                        ThemeSettingsRepository.setSkipButtonSeconds(
+                            options[(options.indexOf(skipButtonSeconds) + 1) % options.size],
+                        )
+                    },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
