@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.themeWhite
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -477,7 +478,7 @@ private fun SeasonViewModeToggle(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.2f),
+                color = themeWhite(0.2f),
                 shape = RoundedCornerShape(8.dp),
             )
             .clickable(onClick = onClick)
@@ -668,7 +669,7 @@ private fun SeasonPosterButton(
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        Color.White.copy(alpha = 0.1f)
+                        themeWhite(0.1f)
                     },
                     shape = RoundedCornerShape(sizing.seasonPosterRadius),
                 )
@@ -1232,7 +1233,7 @@ private fun EpisodeListCard(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.1f),
+                color = themeWhite(0.1f),
                 shape = cardShape,
             )
             .nuvioFocusBorder(cardShape)

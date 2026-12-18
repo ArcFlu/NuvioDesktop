@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.themeWhite
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -925,7 +926,7 @@ private fun ContinueWatchingWideCard(
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
             .border(
                 width = 1.5.dp,
-                color = Color.White.copy(alpha = 0.15f),
+                color = themeWhite(0.15f),
                 shape = RoundedCornerShape(cornerRadius),
             ),
     ) {
@@ -1019,7 +1020,7 @@ private fun ContinueWatchingWideCard(
                         progress = item.progressFraction,
                         modifier = Modifier.fillMaxWidth(),
                         height = layout.progressHeight,
-                        trackColor = Color.White.copy(alpha = 0.10f),
+                        trackColor = themeWhite(0.10f),
                     )
                     Text(
                         text = stringResource(

@@ -82,6 +82,7 @@ internal fun ProfilePopupContent(
     onPinVerified: (NuvioProfile) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val popupChrome = com.nuvio.app.core.ui.themeChrome(androidx.compose.ui.graphics.Color(0xFF1C1C1E))
     val shape = RoundedCornerShape(22.dp)
     val panelAlignment = if (opensBelow) Alignment.TopCenter else Alignment.BottomCenter
     val dismissPopup by rememberUpdatedState(onDismissRequest)
@@ -112,9 +113,9 @@ internal fun ProfilePopupContent(
                         if (hazeState != null) {
                             Modifier.hazeEffect(hazeState) {
                                 blurRadius = 24.dp
-                                backgroundColor = Color(0xFF1C1C1E)
-                                tints = listOf(HazeTint(Color(0xFF1C1C1E).copy(alpha = 0.55f)))
-                                fallbackTint = HazeTint(Color(0xFF1C1C1E).copy(alpha = 0.94f))
+                                backgroundColor = popupChrome
+                                tints = listOf(HazeTint(popupChrome.copy(alpha = 0.55f)))
+                                fallbackTint = HazeTint(popupChrome.copy(alpha = 0.94f))
                                 noiseFactor = 0f
                             }
                         } else {
