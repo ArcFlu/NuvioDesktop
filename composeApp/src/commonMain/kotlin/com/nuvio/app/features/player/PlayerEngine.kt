@@ -284,6 +284,10 @@ data class PlayerControlsState(
     val nextEpisodeActionLabel: String = "Play",
     val nextEpisodePlayable: Boolean = false,
     val nextEpisodeExitLabel: String = "",
+    /** Seconds left / total of the auto-advance countdown; total 0 means no countdown is running. */
+    val nextEpisodeCountdownRemaining: Int = 0,
+    val nextEpisodeCountdownTotal: Int = 0,
+    val skipButtonSeconds: Int = 5,
     val showSubmitIntro: Boolean = false,
     val showVideoSettings: Boolean = false,
     val showSources: Boolean = false,

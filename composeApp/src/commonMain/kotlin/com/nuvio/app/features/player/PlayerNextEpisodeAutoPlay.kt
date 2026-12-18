@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
@@ -12,6 +13,7 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.player.skip.runNextEpisodeCountdown
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
@@ -42,6 +44,7 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
             thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
             thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
             thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
+            countdownSeconds = ThemeSettingsRepository.nextEpisodeCountdownSeconds.value,
         )
         val shouldPreloadByEnd = playbackSnapshot.durationMs > 0L &&
             (playbackSnapshot.durationMs - playbackSnapshot.positionMs) <= preloadLeadMs
@@ -62,6 +65,7 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
         thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
         thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
         thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
+        countdownSeconds = ThemeSettingsRepository.nextEpisodeCountdownSeconds.value,
     )
 }
 
@@ -72,6 +76,7 @@ internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
     nextEpisodeAutoPlaySearching = false
     nextEpisodeAutoPlaySourceName = null
     nextEpisodeAutoPlayCountdown = null
+    nextEpisodeAutoPlayCountdownTotal = 0
 }
 
 internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
@@ -91,6 +96,9 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onSourceNameChanged: (String?) -> Unit,
     onCountdownChanged: (Int?) -> Unit,
     onNextEpisodeCardVisibleChanged: (Boolean) -> Unit,
+    /** Visible countdown before an automatic advance; 0 advances as soon as a source is ready (Play now). */
+    countdownSeconds: Int = 0,
+    isPaused: () -> Boolean = { false },
 ): Job? {
     val nextVideoId = nextEpisodeInfo?.videoId ?: return null
     val nextVideo = allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
@@ -161,8 +169,15 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     }
 
     return launch {
+        // The countdown starts when the card appears and runs while sources are found, so the
+        // episode never advances before it reaches 0.
+        val countdownJob = if (countdownSeconds > 0) {
+            launch { runNextEpisodeCountdown(countdownSeconds, isPaused, onCountdownChanged) }
+        } else null
         // Connectivity may have dropped between the request and the actual search.
         if (isNetworkOffline()) {
+            countdownJob?.cancel()
+            onCountdownChanged(null)
             onSearchingChanged(false)
             return@launch
         }
@@ -176,6 +191,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         )
 
         if (effectiveMode == StreamAutoPlayMode.MANUAL) {
+            countdownJob?.cancel()
+            onCountdownChanged(null)
             onSearchingChanged(false)
             onNextEpisodeCardVisibleChanged(false)
             onManualSelectionRequired(nextVideo)
@@ -325,15 +342,14 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         onSearchingChanged(false)
         if (selected != null) {
             onSourceNameChanged((selected.name?.takeIf { it.isNotBlank() } ?: selected.addonName).trim())
-            for (i in 3 downTo 1) {
-                onCountdownChanged(i)
-                delay(1000)
-            }
+            countdownJob?.join()
             onEpisodeStreamSelected(selected, nextVideo, resolveRun.tried)
             onNextEpisodeCardVisibleChanged(false)
             onCountdownChanged(null)
             onSourceNameChanged(null)
         } else {
+            countdownJob?.cancel()
+            onCountdownChanged(null)
             onManualSelectionRequired(nextVideo)
             onNextEpisodeCardVisibleChanged(false)
         }

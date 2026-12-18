@@ -67,6 +67,19 @@ internal fun PlaybackSkipSettings(
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                val countdownSeconds by ThemeSettingsRepository.nextEpisodeCountdownSeconds.collectAsState()
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_next_episode_countdown),
+                    description = stringResource(Res.string.settings_playback_skip_button_duration_value, countdownSeconds),
+                    isTablet = isTablet,
+                    onClick = {
+                        val options = com.nuvio.app.features.player.skip.NEXT_EPISODE_COUNTDOWN_OPTIONS
+                        ThemeSettingsRepository.setNextEpisodeCountdownSeconds(
+                            options[(options.indexOf(countdownSeconds) + 1) % options.size],
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_auto_skip_segments),
                     description = autoSkipSelectionSummary(settings.autoSkipSegmentTypes),
