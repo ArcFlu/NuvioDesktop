@@ -61,10 +61,11 @@ internal fun FullscreenActionButton(
         Box(
             modifier = Modifier
                 .size(buttonSize)
-                .nuvioFocusBorder(CircleShape)
                 .clip(CircleShape)
                 .background(containerColor)
                 .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = ::toggleFullscreenAction,
