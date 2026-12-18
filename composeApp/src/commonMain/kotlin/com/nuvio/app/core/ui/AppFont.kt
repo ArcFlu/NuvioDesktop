@@ -15,6 +15,7 @@ import nuvio.composeapp.generated.resources.app_font_hack_regular
 import nuvio.composeapp.generated.resources.app_font_inconsolata_bold
 import nuvio.composeapp.generated.resources.app_font_inconsolata_regular
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.FontResource
 
 enum class AppFont(val label: String?) {
     DEFAULT(null),
@@ -40,33 +41,42 @@ private val netflixFiles = listOf(
     FontWeight.Bold to "files/fonts/netflix/NetflixSans-Bold.otf",
 )
 
+/** Bundled (committed, OFL) font files per option; null for DEFAULT and for the private Netflix Sans. */
+internal fun AppFont.bundledFonts(): List<Pair<FontWeight, FontResource>>? = when (this) {
+    AppFont.FIRA_CODE -> listOf(
+        FontWeight.Normal to Res.font.app_font_fira_code_regular,
+        FontWeight.SemiBold to Res.font.app_font_fira_code_bold,
+        FontWeight.Bold to Res.font.app_font_fira_code_bold,
+    )
+    AppFont.HACK -> listOf(
+        FontWeight.Normal to Res.font.app_font_hack_regular,
+        FontWeight.SemiBold to Res.font.app_font_hack_bold,
+        FontWeight.Bold to Res.font.app_font_hack_bold,
+    )
+    AppFont.INCONSOLATA -> listOf(
+        FontWeight.Normal to Res.font.app_font_inconsolata_regular,
+        FontWeight.SemiBold to Res.font.app_font_inconsolata_bold,
+        FontWeight.Bold to Res.font.app_font_inconsolata_bold,
+    )
+    AppFont.DEFAULT, AppFont.NETFLIX_SANS -> null
+}
+
+internal fun netflixFontPaths(): List<Pair<FontWeight, String>> = netflixFiles
+
+/** Null when the private Netflix Sans files are missing (clean clone), so the caller uses the default font. */
+internal suspend fun loadNetflixFamily(read: suspend (String) -> ByteArray): FontFamily? = runCatching {
+    fontFamilyFromBytes("netflix-sans", netflixFiles.map { (weight, path) -> weight to read(path) })
+}.getOrNull()
+
 @Composable
-internal fun rememberAppFontFamily(font: AppFont, default: FontFamily): FontFamily = when (font) {
-    AppFont.DEFAULT -> default
-    AppFont.FIRA_CODE -> FontFamily(
-        Font(Res.font.app_font_fira_code_regular, FontWeight.Normal, FontStyle.Normal),
-        Font(Res.font.app_font_fira_code_bold, FontWeight.SemiBold, FontStyle.Normal),
-        Font(Res.font.app_font_fira_code_bold, FontWeight.Bold, FontStyle.Normal),
-    )
-    AppFont.HACK -> FontFamily(
-        Font(Res.font.app_font_hack_regular, FontWeight.Normal, FontStyle.Normal),
-        Font(Res.font.app_font_hack_bold, FontWeight.SemiBold, FontStyle.Normal),
-        Font(Res.font.app_font_hack_bold, FontWeight.Bold, FontStyle.Normal),
-    )
-    AppFont.INCONSOLATA -> FontFamily(
-        Font(Res.font.app_font_inconsolata_regular, FontWeight.Normal, FontStyle.Normal),
-        Font(Res.font.app_font_inconsolata_bold, FontWeight.SemiBold, FontStyle.Normal),
-        Font(Res.font.app_font_inconsolata_bold, FontWeight.Bold, FontStyle.Normal),
-    )
-    AppFont.NETFLIX_SANS -> {
-        val loaded by produceState<FontFamily?>(null) {
-            value = runCatching {
-                fontFamilyFromBytes(
-                    "netflix-sans",
-                    netflixFiles.map { (weight, path) -> weight to Res.readBytes(path) },
-                )
-            }.getOrNull()
-        }
-        loaded ?: default
+internal fun rememberAppFontFamily(font: AppFont, default: FontFamily): FontFamily {
+    val bundled = font.bundledFonts()
+    if (bundled != null) {
+        return FontFamily(bundled.map { (weight, resource) -> Font(resource, weight, FontStyle.Normal) })
     }
+    if (font == AppFont.NETFLIX_SANS) {
+        val loaded by produceState<FontFamily?>(null) { value = loadNetflixFamily { Res.readBytes(it) } }
+        return loaded ?: default
+    }
+    return default
 }

@@ -190,13 +190,13 @@ object ThemeColors {
     )
 
     val Muji = ThemeColorPalette(
-        secondary = Color(0xFF8FA68A),
-        secondaryVariant = Color(0xFFC08F73),
-        nativeAccentHex = "#8FA68A",
-        onSecondary = Color(0xFF3A3834),
-        onSecondaryVariant = Color(0xFF3A3834),
-        focusRing = Color(0xFFC08F73),
-        focusBackground = Color(0xFFDDE3D3),
+        secondary = Color(0xFF7F0019),
+        secondaryVariant = Color(0xFFB79F7F),
+        nativeAccentHex = "#7F0019",
+        onSecondary = Color(0xFFF4F0E8),
+        onSecondaryVariant = Color(0xFF2F2D29),
+        focusRing = Color(0xFF7F0019),
+        focusBackground = Color(0xFFE6D3CC),
         background = Color(0xFFF4F0E8),
         backgroundElevated = Color(0xFFEAE4D8),
         backgroundCard = Color(0xFFE2DBCB),
