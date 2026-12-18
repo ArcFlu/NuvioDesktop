@@ -211,7 +211,7 @@ internal fun PlayerControlActions(
             ) {
                 Text(
                     text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
-                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = (metrics.timeSize.value + 2).sp, fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = (metrics.timeSize.value + 2).sp, fontFeatureSettings = "tnum", shadow = PlayerControlStyle.TextShadow),
                     color = Color.White.copy(alpha = 0.9f),
                     maxLines = 1,
                 )
