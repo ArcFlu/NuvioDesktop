@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 val SKIP_BUTTON_SECONDS_OPTIONS = listOf(5, 10, 15)
 const val DEFAULT_SKIP_BUTTON_SECONDS = 5
 
+/** Stored value to effective seconds: only 5/10/15 are valid; missing or invalid falls back to 5. A stored 10 (the old fixed duration) is kept. */
+internal fun normalizeSkipButtonSeconds(stored: Int?): Int =
+    stored?.takeIf { it in SKIP_BUTTON_SECONDS_OPTIONS } ?: DEFAULT_SKIP_BUTTON_SECONDS
+
 object ThemeSettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _selectedThemePreference = MutableStateFlow<AppTheme?>(null)
@@ -100,8 +104,7 @@ object ThemeSettingsRepository {
         applyProfileTheme(ProfileRepository.activeProfileId)
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
         _appFont.value = AppFont.fromName(ThemeSettingsStorage.loadAppFont())
-        _skipButtonSeconds.value = ThemeSettingsStorage.loadSkipButtonSeconds()
-            ?.takeIf { it in SKIP_BUTTON_SECONDS_OPTIONS } ?: DEFAULT_SKIP_BUTTON_SECONDS
+        _skipButtonSeconds.value = normalizeSkipButtonSeconds(ThemeSettingsStorage.loadSkipButtonSeconds())
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: false
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)

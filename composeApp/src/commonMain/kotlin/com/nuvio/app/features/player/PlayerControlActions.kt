@@ -73,29 +73,27 @@ internal fun PlayerToolbar(
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        if (onSwitchEngineClick != null) {
-            PlayerAction(
-                description = stringResource(Res.string.cd_switch_player_engine),
-                icon = Icons.Rounded.SwapHoriz,
-                onClick = onSwitchEngineClick,
-            )
-        }
-        if (onPartyClick != null) {
-            PlayerAction(
-                description = stringResource(Res.string.party_title),
-                icon = Icons.Rounded.Groups,
-                onClick = onPartyClick,
-                tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
-            )
-        }
-        PlayerAction(
-            description = stringResource(
-                if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
-            ),
-            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            onClick = onLockToggle,
-        )
-        NuvioBackButton(
+        PlayerControlDefinitions.toolbar(onPartyClick != null, onSwitchEngineClick != null).forEach { id ->
+            when (id) {
+                PlayerControlId.SWITCH_ENGINE -> PlayerAction(
+                    description = stringResource(Res.string.cd_switch_player_engine),
+                    icon = Icons.Rounded.SwapHoriz,
+                    onClick = onSwitchEngineClick ?: {},
+                )
+                PlayerControlId.PARTY -> PlayerAction(
+                    description = stringResource(Res.string.party_title),
+                    icon = Icons.Rounded.Groups,
+                    onClick = onPartyClick ?: {},
+                    tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
+                )
+                PlayerControlId.LOCK -> PlayerAction(
+                    description = stringResource(
+                        if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
+                    ),
+                    icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                    onClick = onLockToggle,
+                )
+                PlayerControlId.CLOSE -> NuvioBackButton(
             onClick = onBack,
             containerColor = Color.Transparent,
             contentColor = Color.White,
@@ -103,6 +101,9 @@ internal fun PlayerToolbar(
             iconSize = 24.dp,
             contentDescription = stringResource(Res.string.compose_player_close),
         )
+                else -> Unit
+            }
+        }
     }
 }
 
@@ -294,75 +295,72 @@ internal fun playerControlActions(
     onSubmitIntroClick: (() -> Unit)?,
     onSubtitleLongClick: (() -> Unit)? = null,
 ): List<PlayerControlAction> =
-    listOfNotNull(
-        onNextEpisodeClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.player_next_episode), it,
+    PlayerControlDefinitions.actions(
+        hasNextEpisode = onNextEpisodeClick != null,
+        hasChapters = onChaptersClick != null,
+        hasSources = onSourcesClick != null,
+        hasEpisodes = onEpisodesClick != null,
+        hasExternalPlayer = onOpenInExternalPlayer != null,
+        hasVideoSettings = onVideoSettingsClick != null,
+        hasSubmitIntro = onSubmitIntroClick != null,
+    ).map { id ->
+        when (id) {
+            PlayerControlId.NEXT_EPISODE -> PlayerControlAction(
+                stringResource(Res.string.player_next_episode), onNextEpisodeClick ?: {},
                 icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
                 tooltip = stringResource(Res.string.player_tooltip_next_episode),
             )
-        },
-        PlayerControlAction(
-            stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
-            painter = appIconPainter(AppIconResource.PlayerSubtitles),
-            onLongClick = onSubtitleLongClick,
-            tooltip = stringResource(Res.string.player_tooltip_subtitles),
-        ),
-        PlayerControlAction(
-            stringResource(Res.string.compose_player_audio), onAudioClick,
-            painter = appIconPainter(AppIconResource.PlayerAudioFilled),
-            tooltip = stringResource(Res.string.player_tooltip_audio),
-        ),
-        onChaptersClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.compose_player_chapters), it,
+            PlayerControlId.SUBTITLES -> PlayerControlAction(
+                stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
+                painter = appIconPainter(AppIconResource.PlayerSubtitles),
+                onLongClick = onSubtitleLongClick,
+                tooltip = stringResource(Res.string.player_tooltip_subtitles),
+            )
+            PlayerControlId.AUDIO -> PlayerControlAction(
+                stringResource(Res.string.compose_player_audio), onAudioClick,
+                painter = appIconPainter(AppIconResource.PlayerAudioFilled),
+                tooltip = stringResource(Res.string.player_tooltip_audio),
+            )
+            PlayerControlId.CHAPTERS -> PlayerControlAction(
+                stringResource(Res.string.compose_player_chapters), onChaptersClick ?: {},
                 icon = Icons.AutoMirrored.Rounded.Toc,
             )
-        },
-        onSourcesClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.compose_player_sources), it,
+            PlayerControlId.SOURCES -> PlayerControlAction(
+                stringResource(Res.string.compose_player_sources), onSourcesClick ?: {},
                 painter = appIconPainter(AppIconResource.PlayerSource),
             )
-        },
-        onEpisodesClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.compose_player_episodes), it,
+            PlayerControlId.EPISODES -> PlayerControlAction(
+                stringResource(Res.string.compose_player_episodes), onEpisodesClick ?: {},
                 painter = appIconPainter(AppIconResource.PlayerEpisodes),
             )
-        },
-        PlayerControlAction(
-            "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
-            onSpeedClick, icon = Icons.Rounded.Speed,
-            tooltip = stringResource(Res.string.player_tooltip_speed),
-        ),
-        PlayerControlAction(
-            stringResource(resizeMode.labelRes), onResizeModeClick,
-            painter = appIconPainter(AppIconResource.PlayerAspectRatio),
-        ),
-        onOpenInExternalPlayer?.let {
-            PlayerControlAction(
-                stringResource(Res.string.streams_open_external_player), it,
+            PlayerControlId.SPEED -> PlayerControlAction(
+                "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
+                onSpeedClick, icon = Icons.Rounded.Speed,
+                tooltip = stringResource(Res.string.player_tooltip_speed),
+            )
+            PlayerControlId.RESIZE_MODE -> PlayerControlAction(
+                stringResource(resizeMode.labelRes), onResizeModeClick,
+                painter = appIconPainter(AppIconResource.PlayerAspectRatio),
+            )
+            PlayerControlId.EXTERNAL_PLAYER -> PlayerControlAction(
+                stringResource(Res.string.streams_open_external_player), onOpenInExternalPlayer ?: {},
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
             )
-        },
-        PlayerControlAction(
-            stringResource(Res.string.cd_stream_info), onStreamInfoClick,
-            icon = Icons.Rounded.Info,
-        ),
-        onVideoSettingsClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.player_action_video_settings), it,
+            PlayerControlId.STREAM_INFO -> PlayerControlAction(
+                stringResource(Res.string.cd_stream_info), onStreamInfoClick,
+                icon = Icons.Rounded.Info,
+            )
+            PlayerControlId.VIDEO_SETTINGS -> PlayerControlAction(
+                stringResource(Res.string.player_action_video_settings), onVideoSettingsClick ?: {},
                 icon = Icons.Rounded.Build,
             )
-        },
-        onSubmitIntroClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.submit_intro_action), it,
+            PlayerControlId.SUBMIT_INTRO -> PlayerControlAction(
+                stringResource(Res.string.submit_intro_action), onSubmitIntroClick ?: {},
                 icon = Icons.Rounded.Flag,
             )
-        },
-    )
+            else -> error("Not an action-bar control: $id")
+        }
+    }
 
 internal data class PlayerControlAction(
     val description: String,
