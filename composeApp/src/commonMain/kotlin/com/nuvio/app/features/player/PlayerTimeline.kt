@@ -81,6 +81,7 @@ internal fun PlayerTimelineDetails(
                 fontSize = metrics.titleSize,
                 lineHeight = metrics.titleSize * 1.16f,
                 fontWeight = FontWeight.SemiBold,
+                shadow = PlayerControlStyle.TextShadow,
             ),
             color = Color.White,
             maxLines = 1,
@@ -91,7 +92,7 @@ internal fun PlayerTimelineDetails(
             val displayEpisodeTitle = localizedEpisodeTitle(episodeTitle, episodeNumber)
             Text(
                 text = if (displayEpisodeTitle.isNullOrBlank()) episodeCode else "$episodeCode • $displayEpisodeTitle",
-                style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize),
+                style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize, shadow = PlayerControlStyle.TextShadow),
                 color = Color.White.copy(alpha = 0.9f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -103,7 +104,7 @@ internal fun PlayerTimelineDetails(
         if (!releaseInfo.isNullOrBlank()) {
             Text(
                 text = releaseInfo,
-                style = typeScale.labelSm.copy(fontSize = metrics.metadataSize),
+                style = typeScale.labelSm.copy(fontSize = metrics.metadataSize, shadow = PlayerControlStyle.TextShadow),
                 color = Color.White.copy(alpha = 0.68f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -196,7 +197,7 @@ internal fun PlayerTimeline(
                             val trackOrigin = Offset(0f, 35.dp.toPx() - trackHeight / 2)
                             val radius = CornerRadius(trackHeight / 2)
                             drawRoundRect(
-                                color = Color.White.copy(alpha = 0.3f),
+                                color = Color.White.copy(alpha = PlayerControlStyle.SeekTrackAlpha),
                                 topLeft = trackOrigin,
                                 size = Size(size.width, trackHeight),
                                 cornerRadius = radius,
@@ -299,7 +300,7 @@ internal fun PlayerChapterTitle(
     if (index < 0) return
     Text(
         text = chapters[index].title ?: stringResource(Res.string.compose_player_chapter_number, index + 1),
-        style = MaterialTheme.nuvioTypeScale.bodyMd,
+        style = MaterialTheme.nuvioTypeScale.bodyMd.copy(shadow = PlayerControlStyle.TextShadow),
         color = Color.White.copy(alpha = 0.9f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
