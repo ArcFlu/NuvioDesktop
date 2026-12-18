@@ -1,6 +1,21 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.nuvio.app.core.ui.nuvio
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -115,21 +130,47 @@ internal fun PlayerTimeline(
     val accent = MaterialTheme.colorScheme.primary
     val accentBrush = MaterialTheme.themePalette.accentBrush()
     val description = stringResource(Res.string.player_seek_position)
+    var timelineWidthPx by remember { mutableStateOf(0) }
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isDragged by interactionSource.collectIsDraggedAsState()
     val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
+    // Thin at rest, grows on hover, thickest while scrubbing; round scrubber and time preview on hover.
+    val hoverSource = remember { MutableInteractionSource() }
+    val isHovered by hoverSource.collectIsHoveredAsState()
+    var hoverFraction by remember { mutableStateOf(0f) }
+    val emphasized = enabled && durationMs > 0L && (isHovered || isInteracting)
     val trackThickness by animateDpAsState(
-        targetValue = if (isInteracting) 10.dp else 6.dp,
+        targetValue = if (isInteracting) 10.dp else if (emphasized) 7.dp else 3.dp,
         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
         label = "playerTimelineThickness",
+    )
+
+    val thumbProgress by animateFloatAsState(
+        targetValue = if (emphasized) 1f else 0f,
+        animationSpec = tween(150),
+        label = "playerTimelineThumb",
     )
 
     val sliderState = remember(rangeEnd) { SliderState(trackRange = 0f..rangeEnd) }
     sliderState.value = displayedPositionMs.coerceIn(0L, durationMs).toFloat()
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+      Box(
+        modifier = Modifier
+            .hoverable(hoverSource)
+            .onSizeChanged { timelineWidthPx = it.width }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val x = event.changes.firstOrNull()?.position?.x ?: continue
+                        if (size.width > 0) hoverFraction = (x / size.width).coerceIn(0f, 1f)
+                    }
+                }
+            },
+      ) {
         Slider(
             state = sliderState,
             onValueChange = { value ->
@@ -165,12 +206,20 @@ internal fun PlayerTimeline(
                                 size = Size(size.width * bufferedFraction, trackHeight),
                                 cornerRadius = radius,
                             )
+                            val playedWidth = size.width * (state.value / rangeEnd).coerceIn(0f, 1f)
                             drawRoundRect(
                                 brush = accentBrush,
                                 topLeft = trackOrigin,
-                                size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
+                                size = Size(playedWidth, trackHeight),
                                 cornerRadius = radius,
                             )
+                            if (thumbProgress > 0f) {
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = 7.dp.toPx() * thumbProgress,
+                                    center = Offset(playedWidth, trackOrigin.y + trackHeight / 2),
+                                )
+                            }
                             if (durationMs > 0L) {
                                 val markWidth = 2.dp.toPx()
                                 chapters.forEach { chapter ->
@@ -193,6 +242,40 @@ internal fun PlayerTimeline(
                 .requiredHeight(48.dp)
                 .semantics { contentDescription = description },
         )
+        if (emphasized && !isInteracting) {
+            val previewText = formatPlaybackTime((hoverFraction * durationMs).toLong())
+            Popup(
+                popupPositionProvider = remember(hoverFraction, timelineWidthPx) {
+                    TimelinePreviewPositionProvider(hoverFraction)
+                },
+                properties = PopupProperties(focusable = false, clippingEnabled = false),
+            ) {
+                Text(
+                    text = previewText,
+                    style = MaterialTheme.nuvioTypeScale.labelSm.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.nuvio.colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .background(MaterialTheme.nuvio.colors.surfaceCard.copy(alpha = 0.94f), RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
+      }
+    }
+}
+
+private class TimelinePreviewPositionProvider(private val fraction: Float) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = (anchorBounds.left + (anchorBounds.width * fraction).toInt() - popupContentSize.width / 2)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        return IntOffset(x, anchorBounds.top - popupContentSize.height - 8)
     }
 }
 
