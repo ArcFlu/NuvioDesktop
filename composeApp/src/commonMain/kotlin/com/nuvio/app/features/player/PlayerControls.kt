@@ -612,26 +612,31 @@ private fun CenterControls(
         horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SideControlButton(
-            icon = Icons.Rounded.Replay10,
-            contentDescription = stringResource(Res.string.compose_player_seek_back_10),
-            tooltip = stringResource(Res.string.player_tooltip_rewind),
-            metrics = metrics,
-            onClick = onSeekBack,
-        )
-        PlayPauseControlButton(
-            isPlaying = snapshot.isPlaying,
-            isBuffering = snapshot.isLoading,
-            metrics = metrics,
-            onClick = onTogglePlayback,
-        )
-        SideControlButton(
-            icon = Icons.Rounded.Forward10,
-            contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
-            tooltip = stringResource(Res.string.player_tooltip_fast_forward),
-            metrics = metrics,
-            onClick = onSeekForward,
-        )
+        PlayerControlDefinitions.center.forEach { id ->
+            when (id) {
+                PlayerControlId.REWIND -> SideControlButton(
+                    icon = Icons.Rounded.Replay10,
+                    contentDescription = stringResource(Res.string.compose_player_seek_back_10),
+                    tooltip = stringResource(Res.string.player_tooltip_rewind),
+                    metrics = metrics,
+                    onClick = onSeekBack,
+                )
+                PlayerControlId.PLAY_PAUSE -> PlayPauseControlButton(
+                    isPlaying = snapshot.isPlaying,
+                    isBuffering = snapshot.isLoading,
+                    metrics = metrics,
+                    onClick = onTogglePlayback,
+                )
+                PlayerControlId.FAST_FORWARD -> SideControlButton(
+                    icon = Icons.Rounded.Forward10,
+                    contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
+                    tooltip = stringResource(Res.string.player_tooltip_fast_forward),
+                    metrics = metrics,
+                    onClick = onSeekForward,
+                )
+                else -> Unit
+            }
+        }
     }
 }
 

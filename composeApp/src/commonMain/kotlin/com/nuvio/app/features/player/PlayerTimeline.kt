@@ -129,6 +129,7 @@ internal fun PlayerTimeline(
     val bufferedFraction = (snapshot.bufferedPositionMs.toFloat() / rangeEnd).coerceIn(0f, 1f)
     val accent = MaterialTheme.colorScheme.primary
     val accentBrush = MaterialTheme.themePalette.accentBrush()
+    val lightTheme = MaterialTheme.themePalette.isLight
     val description = stringResource(Res.string.player_seek_position)
     var timelineWidthPx by remember { mutableStateOf(0) }
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
@@ -214,11 +215,14 @@ internal fun PlayerTimeline(
                                 cornerRadius = radius,
                             )
                             if (thumbProgress > 0f) {
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = 7.dp.toPx() * thumbProgress,
-                                    center = Offset(playedWidth, trackOrigin.y + trackHeight / 2),
-                                )
+                                val thumbCenter = Offset(playedWidth, trackOrigin.y + trackHeight / 2)
+                                if (lightTheme) {
+                                    // Light themes (Muji red): accent scrubber with a white ring so it reads over video.
+                                    drawCircle(Color.White, 8.5.dp.toPx() * thumbProgress, thumbCenter)
+                                    drawCircle(accent, 6.dp.toPx() * thumbProgress, thumbCenter)
+                                } else {
+                                    drawCircle(Color.White, 7.dp.toPx() * thumbProgress, thumbCenter)
+                                }
                             }
                             if (durationMs > 0L) {
                                 val markWidth = 2.dp.toPx()
