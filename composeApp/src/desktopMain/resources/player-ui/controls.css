@@ -392,14 +392,14 @@ button:disabled {
 
 .top-gradient {
   top: 0;
-  height: 160px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, .7), rgba(0, 0, 0, 0));
+  height: 100px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, var(--scrim-top-alpha)), rgba(0, 0, 0, 0));
 }
 
 .bottom-gradient {
   bottom: 0;
-  height: 220px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, .7));
+  height: 180px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, var(--scrim-bottom-alpha)));
 }
 
 .content {
@@ -656,6 +656,7 @@ button:disabled {
   display: none;
   width: 100%;
   height: 3px;
+  border-radius: 999px;
   overflow: hidden;
   border-radius: 0 0 16px 16px;
   background: rgba(255, 255, 255, .15);
@@ -1957,10 +1958,10 @@ button:disabled {
   justify-content: center;
   gap: 0;
   padding: 2px 4px;
-  border: 1px solid rgba(255, 255, 255, .2);
+  border: 0;
   border-radius: 24px;
-  background: rgba(0, 0, 0, .5);
-  overflow: hidden;
+  background: transparent;
+  overflow: visible;
 }
 
 .action {
@@ -3932,3 +3933,101 @@ svg {
   align-items: center;
   gap: 6px;
 }
+
+/* Auto-advance countdown: thin fill along the bottom of the next-episode card. */
+.next-episode-progress {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.next-episode-card.counting-down .next-episode-progress { display: block; }
+.next-episode-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent, #fff);
+  transition: width 1s linear;
+}
+
+/* ---- Light, translucent playback bar (mirrors PlayerControlStyle.kt) ---- */
+:root {
+  --scrim-top-alpha: .20;
+  --scrim-bottom-alpha: .35;
+  --seek-track-alpha: .28;
+}
+.player { --player-text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+.title, .episode, .meta-row, .chapter-title, .time-label, .action, .playback-status {
+  text-shadow: var(--player-text-shadow);
+}
+
+/* Seek bar: thin at rest, grows on hover; accent played part, round scrubber on hover. */
+.scrub { height: 14px; }
+.scrub::-webkit-slider-runnable-track {
+  height: 4px;
+  margin: 5px 0;
+  background:
+    var(--theme-accent-gradient, linear-gradient(var(--theme-timeline-fill), var(--theme-timeline-fill)))
+      left center / var(--progress, 0%) 100% no-repeat,
+    linear-gradient(rgba(255, 255, 255, .35), rgba(255, 255, 255, .35)) left center / var(--bufferProgress, 0%) 100% no-repeat,
+    rgba(255, 255, 255, var(--seek-track-alpha));
+  transition: height 120ms ease, margin 120ms ease;
+}
+.scrub:hover::-webkit-slider-runnable-track,
+.scrub:active::-webkit-slider-runnable-track,
+.scrub:focus-visible::-webkit-slider-runnable-track {
+  height: 8px;
+  margin: 3px 0;
+}
+.scrub::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -3px;
+  background: var(--theme-timeline-fill, #fff);
+  box-shadow: 0 0 0 2px #fff;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.scrub:hover::-webkit-slider-thumb,
+.scrub:active::-webkit-slider-thumb,
+.scrub:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+/* Instant hover: controls scale up and label themselves at once; no delay, no outline. */
+.header-button, .volume-button, .action, .side-control, .play-control { position: relative; }
+.header-button:hover:not(:active),
+.volume-button:hover:not(:active),
+.side-control:hover:not(:active),
+.play-control:hover:not(:active) { transform: scale(1.12); }
+.action:hover:not(:active) { transform: scale(1.06); }
+.header-button:focus-visible, .volume-button:focus-visible, .action:focus-visible,
+.side-control:focus-visible, .play-control:focus-visible { outline: none; transform: scale(1.12); }
+.header-button[aria-label]:not([aria-label=""])::after,
+.volume-button[aria-label]::after,
+.action[aria-label]::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--theme-surface-card, rgba(28, 28, 30, .94));
+  color: var(--theme-text-primary, #fff);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms ease, transform 90ms ease;
+}
+.header-button[aria-label]::after { top: calc(100% + 8px); transform: translate(-50%, -4px); }
+.volume-button[aria-label]::after, .action[aria-label]::after { bottom: calc(100% + 8px); transform: translate(-50%, 4px); }
+.header-button:hover::after, .header-button:focus-visible::after,
+.volume-button:hover::after, .volume-button:focus-visible::after,
+.action:hover::after, .action:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.action-pill { overflow: visible; }

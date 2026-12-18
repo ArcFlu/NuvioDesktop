@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.player.skip.withTailOutroFallback
 import kotlinx.coroutines.delay
 
 private const val CHAPTER_RETRIES = 8
@@ -70,11 +71,17 @@ private fun PlayerScreenRuntime.tryComputeChapterSkipIntervals(): Boolean {
  */
 internal fun PlayerScreenRuntime.recomputeChapterSkipIntervalsIfNeeded() {
     if (!playerSettingsUiState.skipIntroEnabled) return
+    // The tail outro fallback needs the duration, which can arrive after the first merge.
+    if (playbackSnapshot.durationMs > 0L && skipTailComputedForDuration != playbackSnapshot.durationMs) {
+        skipTailComputedForDuration = playbackSnapshot.durationMs
+        recomputeMergedSkipIntervals()
+    }
     if (skipChaptersComputedForDuration > 0L) return
     tryComputeChapterSkipIntervals()
 }
 
 internal fun PlayerScreenRuntime.clearChapterSkipState() {
+    skipTailComputedForDuration = 0L
     skipDetectionChapters = emptyList()
     chapterSkipIntervals = emptyList()
     skipChaptersComputedForDuration = 0L
@@ -83,5 +90,9 @@ internal fun PlayerScreenRuntime.clearChapterSkipState() {
 /** Recompute the merged skipIntervals from chapters (priority) + API (gap-fill). */
 internal fun PlayerScreenRuntime.recomputeMergedSkipIntervals() {
     val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
-    skipIntervals = mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie)
+    skipIntervals = withTailOutroFallback(
+        mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie),
+        playbackSnapshot.durationMs,
+        isMovie,
+    )
 }

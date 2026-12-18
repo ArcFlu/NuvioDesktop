@@ -30,6 +30,7 @@ internal actual object ThemeSettingsStorage {
     private const val navBarStyleKey = "nav_bar_style"
     private const val appFontKey = "app_font"
     private const val skipButtonSecondsKey = "skip_button_seconds"
+    private const val nextEpisodeCountdownSecondsKey = "next_episode_countdown_seconds"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
@@ -88,6 +89,13 @@ internal actual object ThemeSettingsStorage {
 
     actual fun applySelectedAppLanguage(languageCode: String) {
         Locale.setDefault(resolveDesktopAppLocale(languageCode, deviceLocale))
+    }
+
+    actual fun loadNextEpisodeCountdownSeconds(): Int? =
+        store.getString(ProfileScopedKey.of(nextEpisodeCountdownSecondsKey))?.toIntOrNull()
+
+    actual fun saveNextEpisodeCountdownSeconds(seconds: Int) {
+        store.putString(ProfileScopedKey.of(nextEpisodeCountdownSecondsKey), seconds.toString())
     }
 
     actual fun loadSkipButtonSeconds(): Int? =
