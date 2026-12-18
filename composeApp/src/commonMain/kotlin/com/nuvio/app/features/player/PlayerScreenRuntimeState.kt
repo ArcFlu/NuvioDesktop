@@ -274,6 +274,7 @@ internal class PlayerScreenRuntime(
     var apiSkipIntervals: List<SkipInterval> = emptyList()
     var skipDetectionChapters: List<PlayerChapter> = emptyList()
     var skipChaptersComputedForDuration: Long = 0L
+    var skipTailComputedForDuration: Long = 0L
     val autoSkippedIntervals = mutableSetOf<SkipInterval>()
     var lastManualSkipSeekPositions by mutableStateOf<Pair<Long, Long>?>(null)
     var activeSkipInterval by mutableStateOf<SkipInterval?>(null)
@@ -289,6 +290,7 @@ internal class PlayerScreenRuntime(
     var nextEpisodeAutoPlaySearching by mutableStateOf(false)
     var nextEpisodeAutoPlaySourceName by mutableStateOf<String?>(null)
     var nextEpisodeAutoPlayCountdown by mutableStateOf<Int?>(null)
+    var nextEpisodeAutoPlayCountdownTotal by mutableStateOf(0)
     var nextEpisodeAutoPlayJob by mutableStateOf<Job?>(null)
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)

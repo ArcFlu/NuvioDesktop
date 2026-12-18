@@ -733,6 +733,10 @@
     <string name="settings_appearance_app_icon_original">Original</string>
     <string name="settings_appearance_app_icon_rose_gold">Rose Gold</string>
     <string name="settings_appearance_app_icon_sheet_title">Choose App Icon</string>
+    <string name="settings_playback_next_episode_countdown">Next episode countdown</string>
+    <string name="player_next_episode_in_countdown">Next episode in %1$d</string>
+    <string name="player_next_episode_play_now">Play now</string>
+    <string name="player_next_episode_cancel">Cancel</string>
     <string name="settings_playback_skip_button_duration">Skip button duration</string>
     <string name="settings_playback_skip_button_duration_value">%1$d s</string>
     <string name="player_tooltip_play">Play</string>
