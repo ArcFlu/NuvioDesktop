@@ -77,6 +77,7 @@ import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.gradientMask
+import com.nuvio.app.core.ui.HoverTooltip
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
@@ -567,20 +568,22 @@ internal fun PlayerHeaderIconButton(
     onClick: () -> Unit,
     tint: Color = Color.White,
 ) {
-    Box(
-        modifier = Modifier
-            .size(buttonSize)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
+    HoverTooltip(label = contentDescription) {
+        Box(
+            modifier = Modifier
+                .size(buttonSize)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.35f))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     }
 }
 
@@ -601,6 +604,7 @@ private fun CenterControls(
         SideControlButton(
             icon = Icons.Rounded.Replay10,
             contentDescription = stringResource(Res.string.compose_player_seek_back_10),
+            tooltip = stringResource(Res.string.player_tooltip_rewind),
             metrics = metrics,
             onClick = onSeekBack,
         )
@@ -613,6 +617,7 @@ private fun CenterControls(
         SideControlButton(
             icon = Icons.Rounded.Forward10,
             contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
+            tooltip = stringResource(Res.string.player_tooltip_fast_forward),
             metrics = metrics,
             onClick = onSeekForward,
         )
@@ -623,22 +628,25 @@ private fun CenterControls(
 private fun SideControlButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
+    tooltip: String,
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(metrics.sideButtonPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = Color.White,
-            modifier = Modifier.size(metrics.playIconSize),
-        )
+    HoverTooltip(label = tooltip) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .padding(metrics.sideButtonPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(metrics.playIconSize),
+            )
+        }
     }
 }
 
@@ -653,28 +661,34 @@ internal fun PlayPauseControlButton(
         if (isPlaying) AppIconResource.PlayerPause else AppIconResource.PlayerPlay,
     )
 
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(metrics.playButtonPadding),
-        contentAlignment = Alignment.Center,
+    HoverTooltip(
+        label = stringResource(
+            if (isPlaying) Res.string.player_tooltip_pause else Res.string.player_tooltip_play,
+        ),
     ) {
-        if (isBuffering) {
-            NuvioLoadingIndicator(
-                modifier = Modifier.size(metrics.playIconSize),
-            )
-        } else {
-            Icon(
-                painter = playPausePainter,
-                contentDescription = if (isPlaying) {
-                    stringResource(Res.string.compose_action_pause)
-                } else {
-                    stringResource(Res.string.detail_btn_play)
-                },
-                tint = Color.White,
-                modifier = Modifier.size(metrics.playIconSize),
-            )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .padding(metrics.playButtonPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isBuffering) {
+                NuvioLoadingIndicator(
+                    modifier = Modifier.size(metrics.playIconSize),
+                )
+            } else {
+                Icon(
+                    painter = playPausePainter,
+                    contentDescription = if (isPlaying) {
+                        stringResource(Res.string.compose_action_pause)
+                    } else {
+                        stringResource(Res.string.detail_btn_play)
+                    },
+                    tint = Color.White,
+                    modifier = Modifier.size(metrics.playIconSize),
+                )
+            }
         }
     }
 }

@@ -38,3 +38,6 @@ iosApp/Configuration/DeviceSigning.local.json
 
 # Local MPVKit iOS build environment (sparse APFS image, see MPVKit docs)
 .mpvkit-build.sparseimage
+
+# Proprietary Netflix Sans (private local build only, never commit)
+composeApp/src/commonMain/composeResources/files/fonts/netflix/

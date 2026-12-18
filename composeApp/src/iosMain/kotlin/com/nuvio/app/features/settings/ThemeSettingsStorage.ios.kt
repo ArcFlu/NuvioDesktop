@@ -127,6 +127,15 @@ actual object ThemeSettingsStorage {
         NSUserDefaults.standardUserDefaults.synchronize()
     }
 
+    // App font picker and skip button duration are desktop-only.
+    actual fun loadSkipButtonSeconds(): Int? = null
+
+    actual fun saveSkipButtonSeconds(seconds: Int) = Unit
+
+    actual fun loadAppFont(): String? = null
+
+    actual fun saveAppFont(fontName: String) = Unit
+
     actual fun loadNavBarStyle(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarStyleKey))
 

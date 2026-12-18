@@ -113,6 +113,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
         ThemeSettingsRepository.ensureLoaded()
         ThemeSettingsRepository.selectedTheme
     }.collectAsStateWithLifecycle()
+    val appFont by ThemeSettingsRepository.appFont.collectAsStateWithLifecycle()
     val amoledEnabled by remember {
         ThemeSettingsRepository.amoledEnabled
     }.collectAsStateWithLifecycle()
@@ -131,6 +132,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize().nuvioTrackFocusPresence()) {
         NuvioTheme(
             appTheme = selectedTheme,
+            appFont = appFont,
             amoled = amoledEnabled,
             customThemeColors = customThemeColors,
             desktopUiScale = desktopUiScaleForWindow(maxWidth.value, maxHeight.value),

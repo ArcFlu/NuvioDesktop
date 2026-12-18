@@ -134,6 +134,15 @@ actual object ThemeSettingsStorage {
         }
     }
 
+    // App font picker and skip button duration are desktop-only.
+    actual fun loadSkipButtonSeconds(): Int? = null
+
+    actual fun saveSkipButtonSeconds(seconds: Int) = Unit
+
+    actual fun loadAppFont(): String? = null
+
+    actual fun saveAppFont(fontName: String) = Unit
+
     actual fun loadNavBarStyle(): String? =
         preferences?.getString(ProfileScopedKey.of(NAV_BAR_STYLE_KEY), null)
 
