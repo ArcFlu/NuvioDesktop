@@ -1,0 +1,13 @@
+# Features Aldrich explicitly asked to keep. Checked by arc-system bin/nuvio-protected.py (run by bin/nuvio-build.sh).
+# Format: name || path relative to repo root || regex (must match somewhere in the file). Add a line whenever he says "always keep X".
+# Removing an entry needs his explicit OK.
+Muji theme || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppTheme.kt || \bMUJI,
+ACNH theme || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppTheme.kt || \bACNH,
+Dark Forest theme || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppTheme.kt || \bDARK_FOREST,
+Font Fira Code || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppFont.kt || FIRA_CODE\("Fira Code"\)
+Font Hack || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppFont.kt || HACK\("Hack"\)
+Font Inconsolata || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppFont.kt || INCONSOLATA\("Inconsolata"\)
+Font Netflix Sans option (private files, falls back when absent) || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/AppFont.kt || NETFLIX_SANS\("Netflix Sans"\)
+Skip button time setting (5/10/15 s) || composeApp/src/commonMain/kotlin/com/nuvio/app/features/settings/ThemeSettingsRepository.kt || _skipButtonSeconds
+Hover tooltips on player controls || composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/HoverTooltip.kt || fun HoverTooltip\(
+MAL Plan To Watch row shuffled on each start || composeApp/src/commonMain/kotlin/com/nuvio/app/features/home/DesktopHomeRows.kt || fun order\(items: List<MetaPreview>\)
