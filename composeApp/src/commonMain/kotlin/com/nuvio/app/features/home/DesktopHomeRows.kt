@@ -2,6 +2,7 @@ package com.nuvio.app.features.home
 
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.catalog.mergeCatalogItems
+import kotlin.random.Random
 
 /**
  * Desktop home rows show up to [DESKTOP_HOME_ROW_ITEM_LIMIT] items, which can take several catalog
@@ -54,4 +55,39 @@ internal fun HomeCatalogSection.continuesWith(fresh: HomeCatalogSection): Boolea
     if (fresh.items.isEmpty() || items.size <= fresh.items.size || target != fresh.target) return false
     return items.asSequence().take(fresh.items.size).map(MetaPreview::stableKey).toList() ==
         fresh.items.map(MetaPreview::stableKey)
+}
+
+/** The MAL Plan To Watch catalog of the mal-stremio addon, shown shuffled on the desktop home. */
+internal fun isMalPlanToWatch(manifestUrl: String, catalogId: String): Boolean =
+    catalogId == "plan_to_watch" && "mal-stremio" in manifestUrl
+
+private const val SHUFFLED_ROW_MAX_PAGES = 10
+
+/** A random order that holds until the app restarts, so cards do not move when the home reloads. */
+internal class SessionShuffle(private val random: Random = Random.Default) {
+    private val ranks = mutableMapOf<String, Double>()
+
+    fun order(items: List<MetaPreview>): List<MetaPreview> =
+        items
+            .map { item -> item to ranks.getOrPut(item.stableKey()) { random.nextDouble() } }
+            .sortedBy { it.second }
+            .map { it.first }
+}
+
+/** Every page of a catalog, so a shuffled row draws from the whole list. */
+internal suspend fun fetchWholeCatalog(fetch: suspend (skip: Int?) -> CatalogPage): CatalogPage {
+    var page = fetch(null)
+    var items = page.items
+    var rawItemCount = page.rawItemCount
+    var pagesFetched = 1
+    while (pagesFetched < SHUFFLED_ROW_MAX_PAGES) {
+        val skip = page.nextSkip ?: break
+        page = fetch(skip)
+        val merged = mergeCatalogItems(items, page.items)
+        if (merged.size == items.size) break
+        items = merged
+        rawItemCount += page.rawItemCount
+        pagesFetched++
+    }
+    return CatalogPage(items = items, rawItemCount = rawItemCount, nextSkip = null)
 }
