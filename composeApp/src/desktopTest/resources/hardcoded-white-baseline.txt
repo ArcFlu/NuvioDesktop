@@ -32,3 +32,6 @@ com/nuvio/app/features/shuffle/EpisodeShuffleSheet.kt=1
 com/nuvio/app/features/shuffle/ShuffleBadge.kt=1
 com/nuvio/app/features/trailer/TrailerPlayer.kt=2
 com/nuvio/app/features/trailer/TrailerPlayerControls.kt=1
+com/nuvio/app/features/calendar/CalendarEpisodeRow.kt=2
+com/nuvio/app/features/calendar/CalendarMonthPanel.kt=1
+com/nuvio/app/features/settings/UsenetSourceSheets.kt=1
