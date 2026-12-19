@@ -45,6 +45,7 @@ object HomeRepository {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val planToWatchShuffle = SessionShuffle()
     private var activeJob: Job? = null
     private var activeRequestKey: String? = null
     private var loadedRequestKey: String? = null
@@ -330,14 +331,29 @@ object HomeRepository {
         serverConnectionId?.let { connectionId -> return LoadedHomeRow(toServerSection(connectionId)) }
         CustomPosterUrlRepository.ensureLoaded()
         val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
-        val page = fetchCatalogPage(
-            manifestUrl = manifestUrl,
-            type = type,
-            catalogId = catalogId,
-            genre = genre,
-            maxItems = if (isDesktop) DESKTOP_HOME_ROW_ITEM_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
-            forceRefresh = forceRefresh,
-        )
+        val shuffled = isDesktop && isMalPlanToWatch(manifestUrl, catalogId)
+        val page = if (shuffled) {
+            val whole = fetchWholeCatalog { skip ->
+                fetchCatalogPage(
+                    manifestUrl = manifestUrl,
+                    type = type,
+                    catalogId = catalogId,
+                    genre = genre,
+                    skip = skip,
+                    forceRefresh = forceRefresh,
+                )
+            }
+            whole.copy(items = planToWatchShuffle.order(whole.items).take(DESKTOP_HOME_ROW_ITEM_LIMIT))
+        } else {
+            fetchCatalogPage(
+                manifestUrl = manifestUrl,
+                type = type,
+                catalogId = catalogId,
+                genre = genre,
+                maxItems = if (isDesktop) DESKTOP_HOME_ROW_ITEM_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+                forceRefresh = forceRefresh,
+            )
+        }
         val items = if (pattern.isNotBlank()) page.items.withCustomPosterUrls(pattern) else page.items
         if (items.isEmpty()) {
             return LoadedHomeRow(HomeCatalogSection(
@@ -372,7 +388,7 @@ object HomeRepository {
             ),
             items = items,
             availableItemCount = page.rawItemCount,
-            hasMore = supportsPagination && page.nextSkip != null,
+            hasMore = supportsPagination && (page.nextSkip != null || (shuffled && page.rawItemCount > items.size)),
         )
         return LoadedHomeRow(
             section = section,
