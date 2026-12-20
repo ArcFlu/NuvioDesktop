@@ -13,7 +13,7 @@ class AppFontTest {
     @Test
     fun optionLabelsAreExact() {
         assertEquals(
-            listOf(null, "Netflix Sans", "Fira Code", "Hack", "Inconsolata"),
+            listOf(null, "RedVid Sans", "Netflix Sans", "Fira Code", "Hack", "Inconsolata"),
             AppFont.entries.map { it.label },
         )
     }
@@ -27,6 +27,10 @@ class AppFontTest {
                     assertNull(font.bundledFonts())
                     assertTrue(netflixFontPaths().isNotEmpty())
                 }
+                AppFont.REDVID_SANS -> {
+                    assertNull(font.bundledFonts())
+                    assertTrue(redvidFontPaths().isNotEmpty())
+                }
                 else -> {
                     val weights = assertNotNull(font.bundledFonts(), "$font").map { it.first }
                     assertTrue(FontWeight.Normal in weights && FontWeight.Bold in weights, "$font needs Normal and Bold")
@@ -37,14 +41,20 @@ class AppFontTest {
 
     @Test
     fun unknownStoredNameMapsToDefault() {
-        assertEquals(AppFont.DEFAULT, AppFont.fromName(null))
-        assertEquals(AppFont.DEFAULT, AppFont.fromName("COMIC_SANS"))
+        assertEquals(AppFont.REDVID_SANS, AppFont.fromName(null))
+        assertEquals(AppFont.REDVID_SANS, AppFont.fromName("COMIC_SANS"))
+        assertEquals(AppFont.DEFAULT, AppFont.fromName("DEFAULT"))
         assertEquals(AppFont.HACK, AppFont.fromName("HACK"))
     }
 
     @Test
     fun netflixSansFallsBackWhenFilesAreAbsent() = runTest {
         assertNull(loadNetflixFamily { throw IllegalStateException("missing resource $it") })
+    }
+
+    @Test
+    fun redvidSansFallsBackWhenFilesAreAbsent() = runTest {
+        assertNull(loadRedvidFamily { throw IllegalStateException("missing resource $it") })
     }
 
     @Test
