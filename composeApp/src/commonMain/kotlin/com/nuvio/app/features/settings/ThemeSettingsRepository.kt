@@ -40,7 +40,7 @@ object ThemeSettingsRepository {
     private val _customThemeColors = MutableStateFlow(CustomThemeColors.solid(CustomThemeColors.Default.second))
     val customThemeColors: StateFlow<CustomThemeColors> = _customThemeColors.asStateFlow()
 
-    private val _appFont = MutableStateFlow(AppFont.DEFAULT)
+    private val _appFont = MutableStateFlow(AppFont.REDVID_SANS)
     val appFont: StateFlow<AppFont> = _appFont.asStateFlow()
 
     private val _nextEpisodeCountdownSeconds = MutableStateFlow(DEFAULT_NEXT_EPISODE_COUNTDOWN_SECONDS)
@@ -86,7 +86,7 @@ object ThemeSettingsRepository {
         _selectedTheme.value = AppTheme.WHITE
         _customThemePreference.value = CustomThemeColors.Default
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
-        _appFont.value = AppFont.DEFAULT
+        _appFont.value = AppFont.REDVID_SANS
         _skipButtonSeconds.value = DEFAULT_SKIP_BUTTON_SECONDS
         _nextEpisodeCountdownSeconds.value = DEFAULT_NEXT_EPISODE_COUNTDOWN_SECONDS
         _amoledEnabled.value = false

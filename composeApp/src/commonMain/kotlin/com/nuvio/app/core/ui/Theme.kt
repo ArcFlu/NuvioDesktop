@@ -239,7 +239,7 @@ internal fun desktopUiScaleForWindow(widthDp: Float, heightDp: Float): Float {
 fun NuvioTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     appTheme: AppTheme = AppTheme.WHITE,
-    appFont: AppFont = AppFont.DEFAULT,
+    appFont: AppFont = AppFont.REDVID_SANS,
     amoled: Boolean = false,
     desktopUiScale: Float = NuvioDesktopMinUiScale,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
