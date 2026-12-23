@@ -1226,7 +1226,7 @@
     <string name="settings_playback_show_loading_overlay">載入覆蓋層</string>
     <string name="settings_playback_show_loading_overlay_description">顯示載入畫面直到第一個視訊影格出現。</string>
     <string name="settings_playback_pause_overlay">暫停覆蓋層</string>
-    <string name="settings_playback_pause_overlay_description">暫停 5 秒後顯示詳細資料覆蓋層。</string>
+    <string name="settings_playback_pause_overlay_description">暫停 30 秒後顯示詳細資料覆蓋層。</string>
     <string name="settings_playback_parental_guide">內容警告</string>
     <string name="settings_playback_parental_guide_description">播放開始時顯示家長指引覆蓋層。</string>
     <string name="settings_playback_subtitle_background_color">背景顏色</string>
