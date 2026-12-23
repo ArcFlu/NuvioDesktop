@@ -48,6 +48,7 @@ import com.nuvio.app.features.player.desktop.installDesktopAppFullscreenShortcut
 import com.nuvio.app.features.player.desktop.macosTitleBarDoubleClick
 import com.nuvio.app.features.player.desktop.MacosAppMenuBar
 import com.nuvio.app.features.player.desktop.preloadNativePlayerBridgeAsync
+import com.nuvio.app.features.player.desktop.notifyDesktopFullscreenChanged
 import com.nuvio.app.features.player.desktop.registerDesktopAppFullscreenToggle
 import com.nuvio.app.features.player.desktop.trackMaximizedBoundsForCurrentScreen
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -237,6 +238,7 @@ fun main(args: Array<String>) {
                     snapshotFlow { windowState.placement }
                         .collect { placement ->
                             DesktopWindowModeStorage.saveWasFullscreen(placement == WindowPlacement.Fullscreen)
+                            notifyDesktopFullscreenChanged()
                         }
                 }
             }
