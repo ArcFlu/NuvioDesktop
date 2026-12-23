@@ -1207,7 +1207,7 @@
     <string name="settings_playback_show_loading_overlay">Ecrã de carregamento</string>
     <string name="settings_playback_show_loading_overlay_description">Mostrar ecrã de carregamento até o primeiro fotograma de vídeo aparecer.</string>
     <string name="settings_playback_pause_overlay">Ecrã de pausa</string>
-    <string name="settings_playback_pause_overlay_description">Mostrar sobreposição de detalhes após 5 segundos em pausa.</string>
+    <string name="settings_playback_pause_overlay_description">Mostrar sobreposição de detalhes após 30 segundos em pausa.</string>
     <string name="settings_playback_parental_guide">Avisos de conteúdo</string>
     <string name="settings_playback_parental_guide_description">Mostrar sobreposição de orientação parental quando a reprodução inicia.</string>
     <string name="settings_playback_subtitle_background_color">Cor de fundo</string>

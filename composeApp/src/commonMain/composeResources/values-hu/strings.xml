@@ -1229,7 +1229,7 @@
     <string name="settings_playback_show_loading_overlay">Betöltőképernyő</string>
     <string name="settings_playback_show_loading_overlay_description">Betöltőképernyő megjelenítése az első videóképkocka megjelenéséig.</string>
     <string name="settings_playback_pause_overlay">Részletek szüneteltetéskor</string>
-    <string name="settings_playback_pause_overlay_description">Részletek megjelenítése 5 másodperc szüneteltetés után.</string>
+    <string name="settings_playback_pause_overlay_description">Részletek megjelenítése 30 másodperc szüneteltetés után.</string>
     <string name="settings_playback_parental_guide">Tartalmi figyelmeztetések</string>
     <string name="settings_playback_parental_guide_description">Tartalmi figyelmeztetések megjelenítése a lejátszás indításakor.</string>
     <string name="settings_playback_subtitle_background_color">Háttér színe</string>

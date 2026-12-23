@@ -568,7 +568,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         ) {
             return@LaunchedEffect
         }
-        delay(5000)
+        delay(30_000)
         pausedOverlayVisible = true
     }
 

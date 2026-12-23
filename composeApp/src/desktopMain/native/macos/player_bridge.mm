@@ -1184,6 +1184,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     double _appliedSubtitleFontSize;
     int64_t _appliedSubtitleRawPosition;
     int64_t _appliedSubtitlePosition;
+    double _subtitleClearancePercent;
     double _appliedSubtitleScale;
     NSString *_appliedSubtitleAssOverride;
     NSString *_appliedSubtitleAssStyleOverride;
@@ -2871,6 +2872,14 @@ static void nuvioMpvWakeup(void *ctx) {
     _appliedSubtitleStripSdh = stripSdh;
 }
 
+// The controls cover this much of the window from the bottom; the subtitle has to sit above it.
+- (void)setSubtitleClearancePercent:(double)percent {
+    if (!_mpv) return;
+    std::lock_guard<std::mutex> styleLock(_subtitleStyleMutex);
+    _subtitleClearancePercent = MAX(0.0, MIN(50.0, percent));
+    if (_hasAppliedSubtitleStyle) [self syncSubtitleTrackOverrideLocked:NO];
+}
+
 - (void)syncSubtitleTrackOverride {
     if (!_mpv) return;
     std::lock_guard<std::mutex> styleLock(_subtitleStyleMutex);
@@ -2889,6 +2898,14 @@ static void nuvioMpvWakeup(void *ctx) {
         : (!_appliedSubtitleUseLibass ? @"force" : (fabs(assScale - 1.0) <= 0.001 ? @"no" : @"scale"));
     double effectiveScale = [assOverride isEqualToString:@"scale"] ? assScale : 1.0;
     int64_t effectivePosition = [assOverride isEqualToString:@"scale"] ? 100 : _appliedSubtitleRawPosition;
+    if (_subtitleClearancePercent > 0.0) {
+        // sub-pos counts from the subtitle's own bottom margin (sub-margin-y, out of 720).
+        double margin = [self doubleProperty:"sub-margin-y" fallback:34.0] / 7.2;
+        int64_t lifted = (int64_t)floor(100.0 - MAX(0.0, _subtitleClearancePercent - margin));
+        effectivePosition = MIN(effectivePosition, lifted);
+        // mpv ignores sub-pos on ASS while overrides are off; "yes" without style overrides only moves it.
+        if (isAss && [assOverride isEqualToString:@"no"]) assOverride = @"yes";
+    }
     NSString *styleOverride = [assOverride isEqualToString:@"force"]
         ? (_appliedSubtitleBold ? @"Bold=1" : @"Bold=0")
         : @"";
@@ -3159,6 +3176,10 @@ static void nuvioMpvWakeup(void *ctx) {
     }
     if ([type isEqualToString:@"thumbRequest"] && value) {
         [self requestSeekThumbnail:(long long)llround(value.doubleValue)];
+        return;
+    }
+    if ([type isEqualToString:@"subtitleClearance"] && value) {
+        [self setSubtitleClearancePercent:value.doubleValue];
         return;
     }
     if ([type isEqualToString:@"selectSubtitleTrack"] && value) {

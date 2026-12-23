@@ -13,6 +13,7 @@ const playbackErrorTitle = document.getElementById("playbackErrorTitle");
 const playbackErrorMessage = document.getElementById("playbackErrorMessage");
 const playbackErrorAction = document.getElementById("playbackErrorAction");
 const playbackErrorActionLabel = document.getElementById("playbackErrorActionLabel");
+const sourceMetaRow = document.querySelector(".meta-row");
 const pauseMetadataOverlay = document.getElementById("pauseMetadataOverlay");
 const pauseWatchingLabel = document.getElementById("pauseWatchingLabel");
 const pauseLogo = document.getElementById("pauseLogo");
@@ -32,6 +33,7 @@ const fullscreenIcon = document.getElementById("fullscreenIcon");
 const title = document.getElementById("title");
 const episode = document.getElementById("episode");
 const playbackMetadata = document.querySelector(".metadata");
+const progressSection = document.querySelector(".progress");
 const streamTitle = document.getElementById("streamTitle");
 const providerName = document.getElementById("providerName");
 const playerBadges = document.getElementById("playerBadges");
@@ -469,6 +471,11 @@ let skipPromptLiftTimer = 0;
 let pauseMetadataReady = false;
 let pauseMetadataTimer = 0;
 let pauseMetadataEligibilityKey = "";
+// Down cleared the paused frame: keep everything off it until the controls come back.
+let pauseFrameHeld = false;
+let pauseChromeClearedAt = 0;
+let sentSubtitleClearance = 0;
+let subtitleClearanceTimer = 0;
 let chromeAutoHideTimer = 0;
 let chromeAutoHideKey = "";
 let chromeAutoHideActivity = 0;
@@ -538,6 +545,9 @@ const prefersReducedMotion = window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const modalTransitionMs = prefersReducedMotion ? 1 : 240;
 const chromeAutoHideDelayMs = 3500;
+const chromePausedAutoHideDelayMs = 5000;
+const pauseMetadataDelayMs = 30000;
+const pauseClearDismissGraceMs = 1500;
 const chromeActivityThrottleMs = 300;
 const playerToastDurationMs = 1400;
 const chromeInteractionSelector = [
@@ -1008,8 +1018,8 @@ const resetPauseMetadataTimer = () => {
 
 const syncPauseMetadataTimer = showOpening => {
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
-  const eligible = Boolean(!state.isPlaying && !state.isLoading && durationMs > 0 && !showOpening);
-  const key = eligible ? `${Math.round(durationMs)}:${state.title || ""}:${state.pauseOverlayEpisodeInfo || ""}` : "";
+  const eligible = Boolean(!state.isPlaying && !state.isLoading && durationMs > 0 && !showOpening && !pauseFrameHeld);
+  const key = eligible ? `${chromeAutoHideActivity}:${Math.round(durationMs)}:${state.title || ""}:${state.pauseOverlayEpisodeInfo || ""}` : "";
   if (!eligible) {
     resetPauseMetadataTimer();
     return;
@@ -1022,7 +1032,7 @@ const syncPauseMetadataTimer = showOpening => {
     pauseMetadataTimer = 0;
     pauseMetadataReady = true;
     renderChrome();
-  }, prefersReducedMotion ? 1 : 5000);
+  }, pauseMetadataDelayMs);
 };
 
 const renderPauseMetadataOverlay = showOpening => {
@@ -2643,7 +2653,7 @@ const syncSkipPromptPlacement = showSkip => {
   let targetLift = 0;
   if (showSkip && !state.isInPip && state.controlsVisible && (title.textContent || episode.textContent)) {
     const rootTop = root.getBoundingClientRect().top;
-    const metadataTop = playbackMetadata.getBoundingClientRect().top - rootTop;
+    const metadataTop = progressSection.getBoundingClientRect().top - rootTop;
     const promptBottom = skipPrompt.offsetTop + skipPrompt.offsetHeight + currentLift;
     const requiredLift = Math.max(0, Math.ceil(promptBottom - metadataTop + 14));
     const availableLift = Math.max(0, skipPrompt.offsetTop + currentLift - 12);
@@ -2767,6 +2777,7 @@ const revealChrome = () => {
 const hideChromeFromAutoTimer = () => {
   if (!canAutoHideChrome(isOpeningOverlayActive())) return;
   state = { ...state, controlsVisible: false };
+  pauseChromeClearedAt = state.isPlaying ? 0 : Date.now();
   if (isChromeInteractionTarget(document.activeElement)) focusShortcutRoot();
   renderChrome();
   send("hideChrome", 0);
@@ -2787,7 +2798,7 @@ const syncChromeAutoHideTimer = showOpening => {
     if (currentChromeAutoHideKey(isOpeningOverlayActive()) !== key) return;
     chromeAutoHideKey = "";
     hideChromeFromAutoTimer();
-  }, chromeAutoHideDelayMs);
+  }, state.isPlaying ? chromeAutoHideDelayMs : chromePausedAutoHideDelayMs);
 };
 
 const noteChromeActivity = (force = false) => {
@@ -2820,6 +2831,22 @@ const finishChromePointerInteraction = event => {
   noteChromeActivity(true);
 };
 
+// Tell the native player how much of the window the controls cover, so it can lift the
+// subtitle above them. Lowering waits for the fade; raising does not.
+const syncSubtitleClearance = () => {
+  if (!window.webkit?.messageHandlers?.player) return;
+  const height = root.getBoundingClientRect().height;
+  const shown = state.controlsVisible && !state.isInPip && !playbackErrorText() && height > 0;
+  const top = shown ? progressSection.getBoundingClientRect().top - root.getBoundingClientRect().top : height;
+  const clearance = shown ? Math.round(Math.max(0, (height - top + 10) / height) * 1000) / 10 : 0;
+  window.clearTimeout(subtitleClearanceTimer);
+  if (clearance === sentSubtitleClearance) return;
+  subtitleClearanceTimer = window.setTimeout(() => {
+    sentSubtitleClearance = clearance;
+    send("subtitleClearance", clearance);
+  }, clearance < sentSubtitleClearance ? 160 : 0);
+};
+
 const renderChrome = () => {
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
   const positionMs = isScrubbing ? scrubPositionMs : Math.max(0, Number(state.positionMs) || 0);
@@ -2829,6 +2856,7 @@ const renderChrome = () => {
   const timeLabelAria = timeLabelShowRemaining
     ? (state.showElapsedTimeLabel || "Show elapsed time")
     : (state.showRemainingTimeLabel || "Show remaining time");
+  if (isPlaying || state.controlsVisible) pauseFrameHeld = false;
   root.classList.toggle("pip-mode", Boolean(state.isInPip));
   if (!state.isInPip && isPipLocked) setPipLocked(false);
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
@@ -2845,6 +2873,12 @@ const renderChrome = () => {
   setText(streamTitle, state.streamTitle);
   setText(providerName, state.providerName);
   renderPlayerBadges();
+  // The details screen names the show; only a live channel needs its title over the video.
+  const isLiveStream = !state.isLoading && durationMs <= 0;
+  title.hidden = !isLiveStream;
+  episode.hidden = !isLiveStream || !state.episodeText;
+  sourceMetaRow.hidden = !isLiveStream;
+  playbackMetadata.hidden = !isLiveStream && playerBadges.hidden;
   setTextContent(resizeLabel, state.resizeModeLabel || "Fit");
   setTextContent(speedLabel, state.playbackSpeedLabel || "1x");
   setTextContent(subtitlesLabel, state.subtitlesLabel || "Subs");
@@ -2920,6 +2954,7 @@ const renderChrome = () => {
   }
   renderPartyChrome();
   syncChromeAutoHideTimer(showOpening);
+  syncSubtitleClearance();
 };
 
 const render = (modalOpened = false) => {
@@ -3165,6 +3200,23 @@ const setChromeVisibleFromKeyboard = (visible, { focusAction = false } = {}) => 
     focusShortcutRoot();
   }
   return true;
+};
+
+const isPausedByViewer = () =>
+  !state.isPlaying && !state.isLoading && Number(state.durationMs) > 0 && !state.isInPip && !isOpeningOverlayActive();
+
+// Down clears a paused frame, and brings the controls back once it is clear.
+const togglePausedFrame = () => {
+  const detailsVisible = pauseMetadataOverlay.classList.contains("visible");
+  const justCleared = pauseChromeClearedAt > 0 && Date.now() - pauseChromeClearedAt < pauseClearDismissGraceMs;
+  pauseChromeClearedAt = 0;
+  if (!pauseFrameHeld && (state.controlsVisible || detailsVisible || justCleared)) {
+    pauseFrameHeld = true;
+    setChromeVisibleFromKeyboard(false);
+    renderChrome();
+    return;
+  }
+  setChromeVisibleFromKeyboard(true);
 };
 
 const toggleChrome = () => {
@@ -4629,6 +4681,11 @@ document.addEventListener("keydown", event => {
     }, 220);
     return;
   }
+  if (event.code === "ArrowDown" && !event.shiftKey && isPausedByViewer()) {
+    event.preventDefault();
+    if (!event.repeat) togglePausedFrame();
+    return;
+  }
   const command = shortcutCommandForEvent(event);
   if (!command) {
     return;
@@ -4718,6 +4775,8 @@ if (overlayDirtyBridge) {
   ].forEach(type => document.addEventListener(type, markOverlayDirty, true));
   if (document.fonts) document.fonts.addEventListener("loadingdone", markOverlayDirty);
 }
+
+window.addEventListener("resize", syncSubtitleClearance);
 
 setProgress(0, 0, 0);
 focusShortcutRoot();
