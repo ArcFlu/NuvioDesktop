@@ -2899,9 +2899,8 @@ static void nuvioMpvWakeup(void *ctx) {
     double effectiveScale = [assOverride isEqualToString:@"scale"] ? assScale : 1.0;
     int64_t effectivePosition = [assOverride isEqualToString:@"scale"] ? 100 : _appliedSubtitleRawPosition;
     if (_subtitleClearancePercent > 0.0) {
-        // sub-pos counts from the subtitle's own bottom margin (sub-margin-y, out of 720).
-        double margin = [self doubleProperty:"sub-margin-y" fallback:34.0] / 7.2;
-        int64_t lifted = (int64_t)floor(100.0 - MAX(0.0, _subtitleClearancePercent - margin));
+        // The subtitle keeps its own bottom margin on top of this, which is the gap above the bar.
+        int64_t lifted = (int64_t)floor(100.0 - _subtitleClearancePercent);
         effectivePosition = MIN(effectivePosition, lifted);
         // mpv ignores sub-pos on ASS while overrides are off; "yes" without style overrides only moves it.
         if (isAss && [assOverride isEqualToString:@"no"]) assOverride = @"yes";
