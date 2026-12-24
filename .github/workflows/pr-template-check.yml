@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   validate_pr_body:
+    # Upstream contribution policy; forks have no issues to link.
+    if: github.repository == 'NuvioMedia/NuvioDesktop'
     runs-on: ubuntu-latest
     steps:
       - name: Validate required PR sections

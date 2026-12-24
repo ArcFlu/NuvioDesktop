@@ -4057,6 +4057,7 @@ svg {
   border-radius: 6px;
 }
 .seek-thumb.has-frame img { display: block; }
+.seek-thumb.nearby img { opacity: .55; }
 .seek-thumb span {
   font-size: var(--meta);
   line-height: 1.2;

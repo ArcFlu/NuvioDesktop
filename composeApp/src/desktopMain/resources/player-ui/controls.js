@@ -3757,6 +3757,9 @@ seek.addEventListener("change", () => {
 
 // Seek bar hover preview. Frames come from the native bridge (macOS only);
 // elsewhere nuvioSeekThumbSupported is unset and the card never shows.
+// Every frame costs a round trip to the stream's server, so: one request at a time (the bridge
+// answers each with a frame or null), the latest hover goes next, and while playback is healthy
+// a sparse set of frames is fetched ahead so a hover has a nearby picture at once.
 const seekThumb = document.createElement("div");
 seekThumb.className = "seek-thumb";
 seekThumb.hidden = true;
@@ -3766,24 +3769,110 @@ const seekThumbImage = seekThumb.querySelector("img");
 const seekThumbTime = seekThumb.querySelector("span");
 const seekThumbCache = new Map();
 const seekThumbBucketMs = 5000;
+const seekThumbCacheLimit = 240;
+const seekThumbHoverDelayMs = 60;
+const seekThumbReplyTimeoutMs = 40000;
+const seekThumbRetryMs = 3000;
+const seekThumbOverviewCount = 24;
+const seekThumbOverviewStartMs = 10000;
+const seekThumbOverviewBufferMs = 10000;
 let seekThumbTimer = 0;
 let seekThumbWantedMs = -1;
+let seekThumbBusyUntil = 0;
+let seekThumbRetryAt = 0;
+let seekThumbPrefetching = false;
+let seekThumbOverview = null;
+let seekThumbSteadySince = 0;
 
 const seekThumbKey = ms => Math.round(ms / seekThumbBucketMs);
 
+// The exact frame, else the closest one within the overview's spacing.
+const findSeekThumb = ms => {
+  const wanted = seekThumbKey(ms);
+  if (seekThumbCache.has(wanted)) return { src: seekThumbCache.get(wanted), exact: true };
+  const reach = Math.max(12, (Number(state.durationMs) || 0) / seekThumbOverviewCount / seekThumbBucketMs);
+  let best = null;
+  let bestDistance = reach;
+  seekThumbCache.forEach((src, key) => {
+    const distance = Math.abs(key - wanted);
+    if (distance <= bestDistance) {
+      best = src;
+      bestDistance = distance;
+    }
+  });
+  return best ? { src: best, exact: false } : null;
+};
+
+const showSeekThumbFrame = () => {
+  const frame = findSeekThumb(seekThumbWantedMs);
+  seekThumb.classList.toggle("has-frame", Boolean(frame));
+  seekThumb.classList.toggle("nearby", Boolean(frame && !frame.exact));
+  if (frame && seekThumbImage.getAttribute("src") !== frame.src) seekThumbImage.src = frame.src;
+};
+
+const requestSeekThumb = (type, ms) => {
+  seekThumbBusyUntil = Date.now() + seekThumbReplyTimeoutMs;
+  seekThumbPrefetching = type === "thumbPrefetch";
+  send(type, ms);
+};
+
+const requestHoveredSeekThumb = () => {
+  const now = Date.now();
+  if (seekThumbWantedMs < 0 || now < seekThumbBusyUntil || now < seekThumbRetryAt) return;
+  if (!seekThumbCache.has(seekThumbKey(seekThumbWantedMs))) requestSeekThumb("thumbRequest", seekThumbWantedMs);
+};
+
 window.nuvioSeekThumb = (ms, src) => {
-  const key = seekThumbKey(ms);
-  seekThumbCache.delete(key);
-  seekThumbCache.set(key, src);
-  if (seekThumbCache.size > 24) seekThumbCache.delete(seekThumbCache.keys().next().value);
-  if (key === seekThumbKey(seekThumbWantedMs) && !seekThumb.hidden) {
-    seekThumbImage.src = src;
-    seekThumb.classList.add("has-frame");
+  seekThumbBusyUntil = 0;
+  if (src) {
+    const key = seekThumbKey(ms);
+    seekThumbCache.delete(key);
+    seekThumbCache.set(key, src);
+    if (seekThumbCache.size > seekThumbCacheLimit) seekThumbCache.delete(seekThumbCache.keys().next().value);
+    if (!seekThumb.hidden) showSeekThumbFrame();
+  } else if (seekThumbPrefetching) {
+    seekThumbOverview = [];
+  } else {
+    seekThumbRetryAt = Date.now() + seekThumbRetryMs;
+  }
+  requestHoveredSeekThumb();
+};
+
+// Coarse to fine, so the first few frames already span the whole title.
+const buildSeekThumbOverview = durationMs => {
+  const order = [];
+  for (let step = 8; step >= 1; step /= 2) {
+    for (let index = 0; index < seekThumbOverviewCount; index += step) {
+      if (!order.includes(index)) order.push(index);
+    }
+  }
+  return order.map(index => Math.round(durationMs * (index + 0.5) / seekThumbOverviewCount));
+};
+
+const prefetchSeekThumb = () => {
+  const now = Date.now();
+  const durationMs = Number(state.durationMs) || 0;
+  if (!window.nuvioSeekThumbSupported || durationMs <= 0 || !state.isPlaying || state.isLoading) {
+    seekThumbSteadySince = 0;
+    return;
+  }
+  if (!seekThumbSteadySince) seekThumbSteadySince = now;
+  if (now - seekThumbSteadySince < seekThumbOverviewStartMs || now < seekThumbBusyUntil) return;
+  const bufferedMs = Number(state.bufferedPositionMs) || 0;
+  if (bufferedMs < Math.min(durationMs - 1000, (Number(state.positionMs) || 0) + seekThumbOverviewBufferMs)) return;
+  if (!seekThumbOverview) seekThumbOverview = buildSeekThumbOverview(durationMs);
+  while (seekThumbOverview.length > 0) {
+    const ms = seekThumbOverview.shift();
+    if (seekThumbCache.has(seekThumbKey(ms))) continue;
+    requestSeekThumb("thumbPrefetch", ms);
+    return;
   }
 };
+window.setInterval(prefetchSeekThumb, 1000);
 
 const hideSeekThumb = () => {
   window.clearTimeout(seekThumbTimer);
+  seekThumbTimer = 0;
   seekThumb.hidden = true;
   seekThumbWantedMs = -1;
 };
@@ -3796,17 +3885,19 @@ seek.addEventListener("pointermove", event => {
   const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
   const ms = Math.round(durationMs * ratio);
   seekThumbWantedMs = ms;
-  const cached = seekThumbCache.get(seekThumbKey(ms));
   seekThumb.hidden = false;
   seekThumbTime.textContent = formatTime(ms);
-  seekThumb.classList.toggle("has-frame", Boolean(cached));
-  if (cached) seekThumbImage.src = cached;
+  showSeekThumbFrame();
   const half = seekThumb.offsetWidth / 2;
   const x = Math.max(half, Math.min(rect.width - half, event.clientX - rect.left));
   seekThumb.style.left = `${x}px`;
   seekThumb.style.top = `${seek.offsetTop - 10}px`;
-  window.clearTimeout(seekThumbTimer);
-  if (!cached) seekThumbTimer = window.setTimeout(() => send("thumbRequest", ms), 90);
+  if (!seekThumbTimer) {
+    seekThumbTimer = window.setTimeout(() => {
+      seekThumbTimer = 0;
+      requestHoveredSeekThumb();
+    }, seekThumbHoverDelayMs);
+  }
 });
 seek.addEventListener("pointerleave", hideSeekThumb);
 seek.addEventListener("pointerdown", hideSeekThumb);
