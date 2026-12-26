@@ -28,6 +28,7 @@ import com.nuvio.app.features.tracking.supportsContentType
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode as resolveEffectiveLibrarySourceMode
 import com.nuvio.app.features.tracking.providerId
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -371,6 +372,20 @@ object LibraryRepository {
         persist(snapshot)
         publish()
         pushToServer(snapshot)
+    }
+
+    /** Adds what is being played to the local library, once. Tracker-backed libraries are never written to. */
+    fun saveFromPlayback(session: WatchProgressPlaybackSession) {
+        if (ProfileRepository.activeProfileId != session.profileId) return
+        ensureLoaded()
+        val item = libraryItemToSaveFromPlayback(
+            session = session,
+            isLocalSource = activeLibraryProvider() == null,
+            isSaved = localState::contains,
+        ) ?: return
+        withAddonLibraryEvent(item.id, item.type) {
+            save(item.copy(status = initialStatus(item)))
+        }
     }
 
     fun remove(id: String) {
@@ -824,3 +839,32 @@ internal fun libraryMembershipWithRemovedList(
 internal fun localizedStringOrDefault(resource: StringResource, fallback: String): String =
     runCatching { runBlocking { getString(resource) } }
         .getOrDefault(fallback)
+
+private val PLAYBACK_LIBRARY_TYPES = setOf("movie", "series", "anime")
+
+internal fun libraryItemToSaveFromPlayback(
+    session: WatchProgressPlaybackSession,
+    isLocalSource: Boolean,
+    isSaved: (id: String, type: String) -> Boolean,
+): LibraryItem? {
+    if (!isLocalSource) return null
+    val id = session.parentMetaId
+    val type = session.parentMetaType
+    if (id.isBlank() || session.title.isBlank()) return null
+    // Cloud files and live channels are not library titles ("tv" is a show only with an episode);
+    // server items live in the server's library.
+    val isEpisode = session.seasonNumber != null && session.episodeNumber != null
+    val isTitle = type.lowercase().let { it in PLAYBACK_LIBRARY_TYPES || (it in LibrarySeriesTypes && isEpisode) }
+    if (!isTitle || ServerItemRef.isServerId(id)) return null
+    if (isSaved(id, type)) return null
+    return LibraryItem(
+        id = id,
+        type = type,
+        name = session.title,
+        poster = session.poster,
+        banner = session.background,
+        logo = session.logo,
+        imdbId = id.takeIf { it.startsWith("tt") },
+        savedAtEpochMs = 0L,
+    )
+}
