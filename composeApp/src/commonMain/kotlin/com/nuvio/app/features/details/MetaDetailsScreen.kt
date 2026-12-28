@@ -2600,6 +2600,8 @@ private fun LazyListScope.configuredMetaSectionItems(
                     episodeRatingsVisibility = settings.episodeRatingsVisibility,
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     rewatchedEpisodes = rewatchedEpisodes,
+                    isUpNext = currentSeason == preferredEpisodeSeasonNumber &&
+                        episode.episode == preferredEpisodeNumber,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
                 )
