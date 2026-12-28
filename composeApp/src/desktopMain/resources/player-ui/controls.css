@@ -3362,6 +3362,10 @@ button:disabled {
   -webkit-line-clamp: 2 !important;
 }
 
+.episode-overview.spoiler {
+  filter: blur(5px);
+}
+
 .track-check {
   width: 18px;
   height: 18px;

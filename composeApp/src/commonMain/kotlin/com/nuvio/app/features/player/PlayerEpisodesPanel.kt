@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.features.details.episodeDescriptionSpoiler
+import com.nuvio.app.features.details.shouldHideEpisodeDescription
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioAnimatedWatchedBadge
 import com.nuvio.app.core.ui.NuvioTokens
@@ -327,6 +330,14 @@ private fun EpisodeRow(
     val tokens = MaterialTheme.nuvio
     val cardShape = RoundedCornerShape(16.dp)
     val shouldBlurArtwork = blurUnwatchedEpisodes && !isWatched
+    var descriptionRevealed by rememberSaveable(episode.id) { mutableStateOf(false) }
+    val hideDescription = shouldHideEpisodeDescription(
+        description = episode.overview,
+        blurUnwatched = blurUnwatchedEpisodes,
+        isWatched = isWatched,
+        isCurrent = isCurrent,
+        isRevealed = descriptionRevealed,
+    )
     val playingDescription = stringResource(Res.string.compose_player_playing)
     val episodeCode = when {
         episode.season != null && episode.episode != null -> stringResource(
@@ -356,7 +367,8 @@ private fun EpisodeRow(
             .semantics {
                 if (isCurrent) stateDescription = playingDescription
             }
-            .clickable(onClick = onClick)
+            // The first click on a blurred description reveals it; the next one plays.
+            .clickable { if (hideDescription) descriptionRevealed = true else onClick() }
             .padding(10.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -420,6 +432,7 @@ private fun EpisodeRow(
             episode.overview?.takeIf { it.isNotBlank() }?.let { overview ->
                 Text(
                     text = overview,
+                    modifier = Modifier.episodeDescriptionSpoiler(hideDescription),
                     color = tokens.colors.textSecondary,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,

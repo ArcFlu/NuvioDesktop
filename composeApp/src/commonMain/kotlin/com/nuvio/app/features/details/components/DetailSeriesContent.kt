@@ -88,7 +88,9 @@ import com.nuvio.app.features.details.SeasonViewModeStorage
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import com.nuvio.app.features.details.normalizeSeasonNumber
+import com.nuvio.app.features.details.episodeDescriptionSpoiler
 import com.nuvio.app.features.details.preferredEpisodeNumberForSeason
+import com.nuvio.app.features.details.shouldHideEpisodeDescription
 import com.nuvio.app.features.details.seasonSortKey
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
@@ -278,6 +280,8 @@ fun DetailSeriesContent(
                                     rewatchedEpisodes = rewatchedEpisodes,
                                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                                     isEpisodic = meta.type.isEpisodicType(),
+                                    isUpNext = seasonForContent == preferredSeasonNumber &&
+                                        episode.episode == preferredEpisodeNumber,
                                     sizing = sizing,
                                     onClick = { onEpisodeClick?.invoke(episode) },
                                     onLongPress = { onEpisodeLongPress?.invoke(episode) },
@@ -338,6 +342,7 @@ internal fun DetailSeriesListEpisode(
     episodeRatingsVisibility: EpisodeRatingsVisibility,
     blurUnwatchedEpisodes: Boolean,
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
+    isUpNext: Boolean = false,
     onEpisodeClick: ((MetaVideo) -> Unit)?,
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -366,6 +371,7 @@ internal fun DetailSeriesListEpisode(
             rewatchedEpisodes = rewatchedEpisodes,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
             isEpisodic = meta.type.isEpisodicType(),
+            isUpNext = isUpNext,
             sizing = sizing,
             onClick = { onEpisodeClick?.invoke(episode) },
             onLongPress = { onEpisodeLongPress?.invoke(episode) },
@@ -803,6 +809,7 @@ private fun EpisodeHorizontalRow(
                 rewatchedEpisodes = rewatchedEpisodes,
                 blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                 isEpisodic = metaType.isEpisodicType(),
+                isUpNext = preferredEpisodeNumber != null && episode.episode == preferredEpisodeNumber,
                 metrics = rowMetrics,
                 onClick = { onEpisodeClick?.invoke(episode) },
                 onLongPress = { onEpisodeLongPress?.invoke(episode) },
@@ -823,10 +830,19 @@ private fun EpisodeHorizontalCard(
     blurUnwatchedEpisodes: Boolean,
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     isEpisodic: Boolean,
+    isUpNext: Boolean,
     metrics: EpisodeHorizontalCardMetrics,
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
+    var descriptionRevealed by rememberSaveable(video.id) { mutableStateOf(false) }
+    val hideDescription = shouldHideEpisodeDescription(
+        description = video.overview,
+        blurUnwatched = isEpisodic && blurUnwatchedEpisodes,
+        isWatched = isWatched,
+        isCurrent = isUpNext || (progressEntry != null && !progressEntry.isCompleted),
+        isRevealed = descriptionRevealed,
+    )
     val cardShape = RoundedCornerShape(metrics.cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
@@ -857,7 +873,8 @@ private fun EpisodeHorizontalCard(
             )
             .nuvioFocusBorder(cardShape)
             .posterCardClickable(
-                onClick = onClick,
+                // The first click on a blurred description reveals it; the next one opens the episode.
+                onClick = if (hideDescription) ({ descriptionRevealed = true }) else onClick,
                 onLongClick = onLongPress,
                 zoomImageUrl = imageUrl,
                 zoomCornerRadius = metrics.cornerRadius,
@@ -949,6 +966,7 @@ private fun EpisodeHorizontalCard(
             if (!video.overview.isNullOrBlank()) {
                 Text(
                     text = video.overview,
+                    modifier = Modifier.episodeDescriptionSpoiler(hideDescription),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = metrics.bodyTextSize,
                         lineHeight = metrics.bodyLineHeight,
@@ -1228,11 +1246,20 @@ private fun EpisodeListCard(
     blurUnwatchedEpisodes: Boolean,
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     isEpisodic: Boolean,
+    isUpNext: Boolean,
     sizing: SeriesContentSizing,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
+    var descriptionRevealed by rememberSaveable(video.id) { mutableStateOf(false) }
+    val hideDescription = shouldHideEpisodeDescription(
+        description = video.overview,
+        blurUnwatched = isEpisodic && blurUnwatchedEpisodes,
+        isWatched = isWatched,
+        isCurrent = isUpNext || (progressEntry != null && !progressEntry.isCompleted),
+        isRevealed = descriptionRevealed,
+    )
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val cardShape = RoundedCornerShape(cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
@@ -1253,7 +1280,8 @@ private fun EpisodeListCard(
             )
             .nuvioFocusBorder(cardShape)
             .posterCardClickable(
-                onClick = onClick,
+                // The first click on a blurred description reveals it; the next one opens the episode.
+                onClick = if (hideDescription) ({ descriptionRevealed = true }) else onClick,
                 onLongClick = onLongPress,
                 zoomImageUrl = video.thumbnail ?: fallbackImage,
                 zoomCornerRadius = cornerRadius,
@@ -1389,6 +1417,7 @@ private fun EpisodeListCard(
                 if (!video.overview.isNullOrBlank()) {
                     Text(
                         text = video.overview,
+                        modifier = Modifier.episodeDescriptionSpoiler(hideDescription),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = sizing.bodyTextSize,
                             lineHeight = sizing.bodyLineHeight,

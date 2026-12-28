@@ -2104,6 +2104,8 @@ const renderSourceModal = (modalOpened = false) => {
   requestSourceVirtualRender();
 };
 
+const revealedEpisodeDescriptions = new Set();
+
 const appendEpisodeRow = (container, item) => {
   const row = document.createElement("button");
   row.type = "button";
@@ -2111,6 +2113,14 @@ const appendEpisodeRow = (container, item) => {
   if (item.isCurrent) row.setAttribute("aria-current", "true");
   row.addEventListener("click", event => {
     event.stopPropagation();
+    // The first click on a blurred description reveals it; the next one plays.
+    const hidden = row.querySelector(".episode-overview.spoiler");
+    if (hidden) {
+      revealedEpisodeDescriptions.add(item.id);
+      hidden.classList.remove("spoiler");
+      hidden.removeAttribute("aria-hidden");
+      return;
+    }
     send("selectEpisode", Number(item.index) || 0);
   });
 
@@ -2153,6 +2163,10 @@ const appendEpisodeRow = (container, item) => {
     const overview = document.createElement("span");
     overview.className = "episode-overview";
     overview.textContent = item.overview;
+    if (state.blurUnwatchedEpisodes && !item.isWatched && !item.isCurrent && !revealedEpisodeDescriptions.has(item.id)) {
+      overview.classList.add("spoiler");
+      overview.setAttribute("aria-hidden", "true");
+    }
     copy.appendChild(overview);
   }
   row.appendChild(copy);
